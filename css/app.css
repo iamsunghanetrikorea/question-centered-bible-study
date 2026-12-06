@@ -1,0 +1,29 @@
+#root{max-width:46rem;margin:0 auto;padding:0 .9rem 4rem}
+.apphead{padding:1.2rem 0 .4rem}
+.apphead h1{font-size:1.4rem;margin:0}
+.tabs{display:flex;gap:.3rem;position:sticky;top:0;background:var(--bg);padding:.5rem 0;z-index:5;border-bottom:1px solid var(--line)}
+.tabs button{flex:1}
+.step{counter-increment:step}
+.step>h2::before{content:counter(step) ". "}
+#root{counter-reset:step}
+.blk{border:1px solid var(--line);border-radius:.6rem;background:var(--card);padding:.5rem .7rem;margin:.4rem 0}
+.blk.start{border-left:5px solid var(--acc)}
+.blk .bt{white-space:pre-wrap;font-size:.9rem;max-height:9rem;overflow:auto;margin:.3rem 0}
+.blk .bh{display:flex;flex-wrap:wrap;align-items:center;gap:.4rem;font-size:.75rem;color:var(--sub)}
+.blk .bh label.chk{min-height:44px;margin:0;font-size:.8rem}
+.blk .bh .sp{flex:1}
+.blk button{font-size:.75rem;padding:.2rem .5rem}
+.blk.low{background:var(--warn-bg)}
+.filebox{border:2px dashed var(--line);border-radius:.9rem;padding:1.2rem;text-align:center;background:var(--card)}
+.filebox input[type=file]{max-width:100%}
+ul.warns{margin:.3rem 0;padding-left:1.2rem;font-size:.85rem}
+.overlay{position:fixed;inset:0;background:#1e231c;z-index:55;display:flex;flex-direction:column}
+.overlay .obar{display:flex;flex-wrap:wrap;gap:.4rem;align-items:center;padding:.4rem .6rem;background:var(--card);border-bottom:1px solid var(--line)}
+.overlay .obar .sp{flex:1;font-size:.8rem;color:var(--sub);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.overlay .fw{flex:1;display:flex;justify-content:center;min-height:0}
+.overlay iframe{border:0;background:#fff;width:100%;height:100%}
+.overlay iframe.mobile{width:375px;max-width:100%;margin:.6rem 0;border-radius:.8rem}
+details{border:1px solid var(--line);border-radius:.6rem;padding:.4rem .8rem;margin:.5rem 0;background:var(--card)}
+summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-weight:700}
+textarea.code{font-family:ui-monospace,Consolas,monospace;font-size:.75rem;min-height:14rem}
+textarea.sm{min-height:3.6rem}

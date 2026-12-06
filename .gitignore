@@ -1,0 +1,7 @@
+# 공개 저장소에 올리지 않는 개인·원본 자료
+*.pdf
+!tests/*.pdf
+KakaoTalk_*.jpg
+질문중심_성경학습자료_v*.md
+.claude/
+tests/v7-test.html
