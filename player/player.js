@@ -317,7 +317,7 @@
       tools);
     mainEl = h('main', { id: 'main', tabindex: '-1' });
     var nav = h('nav', { class: 'bot', 'aria-label': 'main' });
-    ['home', 'book', 'learn', 'reflect', 'records'].forEach(function (t) {
+    ['home', 'book', 'learn'].forEach(function (t) {
       navBtns[t] = btn(T(t), function () { state.tab = t; render(); }); nav.appendChild(navBtns[t]);
     });
     app.textContent = ''; add(app, [top, mainEl, nav]);

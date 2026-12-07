@@ -74,3 +74,9 @@ nav.appnav{position:fixed;left:0;right:0;bottom:0;z-index:40}
 .card.cur{border-color:var(--acc);box-shadow:inset 4px 0 0 var(--acc)}
 .modal button.wide{width:100%;text-align:left}
 .toast{bottom:5.2rem}
+.row.four{flex-wrap:nowrap;gap:.35rem}
+.row.four button{flex:1;min-width:0;padding-left:.25rem;padding-right:.25rem;white-space:nowrap}
+.cal .grid2{display:grid;grid-template-columns:1fr 1fr;gap:.6rem}
+.cal input[type=date],.cal input[type=time],.cal input[type=text]{width:100%;box-sizing:border-box}
+.row.two{flex-wrap:nowrap;gap:.4rem;margin-top:.8rem}
+.row.two button{flex:1;min-width:0;padding-left:.3rem;padding-right:.3rem;white-space:nowrap;min-height:3rem}
