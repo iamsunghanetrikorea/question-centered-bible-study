@@ -41,6 +41,10 @@
         {
           "name": "files",
           "accept": [
+            "application/*",
+            "image/*",
+            "text/*",
+            "*/*",
             "text/html",
             ".html",
             ".htm",
@@ -65,5 +69,6 @@
         }
       ]
     }
-  }
+  },
+  "id": "./"
 }
