@@ -72,9 +72,9 @@
   };
 
   /* ---------- 플레이어 템플릿 ---------- */
-  var assets = null;
+  var assets = null, ASSET_V = '20261207c'; // 새 버전을 올릴 때 index.html의 ?v= 값과 함께 바꾼다(브라우저 캐시 방지)
   function playerAssets() {
-    if (!assets) assets = Promise.all(['player/player.css', 'player/player.js'].map(function (u) { return fetch(u).then(function (r) { if (!r.ok) throw new Error(u); return r.text(); }); }))
+    if (!assets) assets = Promise.all(['player/player.css', 'player/player.js'].map(function (u) { return fetch(u + '?v=' + ASSET_V).then(function (r) { if (!r.ok) throw new Error(u); return r.text(); }); }))
       .then(function (a) { return { css: a[0], js: a[1] }; })
       .catch(function () { assets = null; throw new Error('학습 템플릿을 불러오지 못했습니다. 이 앱은 웹 서버(https 또는 localhost)에서 열어야 합니다.'); });
     return assets;
