@@ -97,16 +97,22 @@
   }
 
   /* ---------- 상태 ---------- */
-  var tab = 'lib', books = [], docs = [];
+  var tab = 'new', books = [], docs = [];
   var W = newWizard();
-  function newWizard() { return { file: null, doc: null, starts: {}, busy: false, ctrl: null, prog: null, error: '', encoding: 'auto', skip: {}, meta: { title: '', audience: '장년 소그룹', minutes: 60, people: '4~7명', version: '' }, aiErrors: [], aiWarnings: [] }; }
-  function refresh() { return Promise.all([store.all('books'), store.all('docs')]).then(function (r) { books = r[0].sort(function (a, b) { return (b.createdAt || '').localeCompare(a.createdAt || ''); }); docs = r[1]; render(); }); }
+  function newWizard() { return { files: [], doc: null, starts: {}, busy: false, ctrl: null, prog: null, error: '', encoding: 'auto', skip: {}, meta: { title: '', audience: '장년 소그룹', pattern: '장년 소그룹', showAnswers: true, minutes: 60, people: '4~7명', version: '' }, aiErrors: [], aiWarnings: [], aiRaw: '', preview: false, method: '', result: null, openBlocks: false }; }
+  function refresh() {
+    return Promise.all([store.all('books'), store.all('docs')]).then(function (r) {
+      books = r[0].sort(function (a, b) { return (b.createdAt || '').localeCompare(a.createdAt || ''); }); docs = r[1];
+      if (W.result) W.result = books.filter(function (b) { return b.id === W.result.id; })[0] || null;
+      render();
+    });
+  }
 
   function render() {
     var y = window.scrollY;
     root.textContent = '';
     add(root, [h('header', { class: 'apphead' }, h('h1', { text: '질문 중심 성경학습' }), h('span', { class: 'meta', text: '기존 성경공부 교재를 4단계 질문 중심 자료로 바꾸고, 모바일 HTML로 학습·공유합니다.' })),
-    h('div', { class: 'tabs', role: 'tablist' }, [['lib', '내 교재'], ['new', '새 교재 만들기'], ['help', '안내']].map(function (t) { return h('button', { type: 'button', role: 'tab', 'aria-selected': tab === t[0] ? 'true' : 'false', class: tab === t[0] ? 'on' : '', text: t[1], onclick: function () { tab = t[0]; render(); window.scrollTo(0, 0); } }); }))]);
+    h('div', { class: 'tabs', role: 'tablist' }, [['new', '새 교재 만들기'], ['lib', '내 교재'], ['help', '안내']].map(function (t) { return h('button', { type: 'button', role: 'tab', 'aria-selected': tab === t[0] ? 'true' : 'false', class: tab === t[0] ? 'on' : '', text: t[1], onclick: function () { tab = t[0]; render(); window.scrollTo(0, 0); } }); }))]);
     if (!idbOk) add(root, h('div', { class: 'note', text: '이 브라우저에서는 저장소(IndexedDB)를 사용할 수 없습니다. 교재는 이 화면을 닫으면 사라지니 HTML로 내려받아 보관하세요.' }));
     ({ lib: viewLib, new: viewNew, help: viewHelp })[tab]();
     window.scrollTo(0, y);
@@ -114,12 +120,12 @@
 
   /* ---------- 내 교재 ---------- */
   function viewLib() {
-    if (!books.length) add(root, h('div', { class: 'card' }, h('p', { text: '아직 교재가 없습니다. 기존 교재 파일(PDF·DOCX·HWPX·MD·TXT)을 등록하거나 예시 교재로 먼저 살펴보세요.' }),
+    if (!books.length) add(root, h('div', { class: 'card' }, h('p', { text: '아직 교재가 없습니다. 기존 교재 파일(PDF·DOCX·HWPX·MD·TXT·JPG·PNG)을 등록하거나 예시 교재로 먼저 살펴보세요.' }),
       h('div', { class: 'row' }, btn('새 교재 만들기', function () { tab = 'new'; render(); }, 'primary'))));
     books.forEach(function (b) {
       var tl = Object.keys(b.translations || {});
       add(root, h('div', { class: 'card' }, h('h2', { text: b.title }),
-        h('span', { class: 'meta', text: b.lessons.length + '개 과 · ' + ({ rule: '규칙 기반 초안(AI 분석 아님)', ai: '외부 AI 변환 결과(검증 통과 · 검토 필요)', sample: '예시 교재', manual: '직접 편집' }[b.draftKind] || '') + ' · 원본: ' + (b.sourceName || '미확인') + (tl.length ? ' · 내장 번역: ' + tl.map(function (l) { return P.LANGS[l]; }).join(', ') : '') }),
+        h('span', { class: 'meta', text: b.lessons.length + '개 과 · ' + (KIND[b.draftKind] || '') + (b.pattern ? ' · ' + b.pattern : '') + ' · 원본: ' + (b.sourceName || '미확인') + (tl.length ? ' · 내장 번역: ' + tl.map(function (l) { return P.LANGS[l]; }).join(', ') : '') }),
         h('div', { class: 'row' },
           btn('학습하기', function () { buildVariant(b, 'integrated').then(function (html) { overlay(html, { title: b.title }); }, fail); }, 'primary'),
           btn('편집', function () { editor(b); }), btn('내보내기·공유', function () { exportDialog(b); }),
@@ -141,14 +147,7 @@
         btn('미리보기', function () { make(function (html, name) { overlay(html, { preview: true, title: name, name: name }); }); }),
         btn('HTML 다운로드', function () { make(function (html, name) { download(name, html); }); }, 'primary'),
         btn('세 파일 모두 다운로드', function () { ['integrated', 'learner', 'leader'].reduce(function (p, v, i) { return p.then(function () { return buildVariant(b, v); }).then(function (html) { return new Promise(function (r) { setTimeout(function () { download(P.fileName(b, v), html); r(); }, i ? 700 : 0); }); }); }, Promise.resolve()).catch(fail); }),
-        btn('파일 공유', function () {
-          if (variant.value !== 'learner' && !window.confirm('인도자용 해설이 포함된 파일입니다. 학습자에게 미리 공개되지 않도록 받는 사람을 확인하셨나요?')) return;
-          make(function (html, name) {
-            var f = new File([html], name, { type: 'text/html' });
-            if (!navigator.canShare || !navigator.canShare({ files: [f] })) { status.textContent = '이 브라우저는 파일 공유를 지원하지 않습니다. HTML을 내려받아 파일 앱·메신저에서 공유해 주세요.'; return; }
-            navigator.share({ files: [f], title: b.title }).then(function () { status.textContent = '공유 메뉴로 전달했습니다. 수신 여부는 선택한 앱에서 확인해 주세요.'; }, function (e) { status.textContent = e && e.name === 'AbortError' ? '공유를 취소했습니다.' : '공유하지 못했습니다. HTML을 내려받아 공유해 주세요.'; });
-          });
-        })), status,
+        btn('외부공유', function () { shareFile(b, variant.value, function (t) { status.textContent = t; }); })), status,
       h('div', { class: 'info', text: '내보낸 파일에는 개인 답변·기도 제목·학습 기록·API 주소가 들어가지 않습니다. 인터넷 없이 단독으로 열 수 있습니다.' }),
       h('h3', { text: '번역 내장 (오프라인 사용)' }),
       h('div', { class: 'meta', text: '번역 API가 연결되어 있지 않습니다. 외부 AI에 요청을 복사해 번역을 받은 뒤 결과를 붙여 넣으면 교재에 내장됩니다. 중국어 간체는 병음을 자동 생성하고(인터넷 필요 · 검토 필요 표시), 번체와 일본어 발음은 AI 결과에 포함된 읽기를 원문과 대조해 맞는 것만 내장합니다.' }),
@@ -174,7 +173,8 @@
   function editor(b) {
     var d = JSON.parse(JSON.stringify(b)), body = h('div'), status = h('div', { class: 'note', style: 'display:none' });
     function inp(obj, key, multi) { var el = multi ? h('textarea', { class: 'sm', value: obj[key] || '' }) : h('input', { type: 'text', value: obj[key] || '' }); el.addEventListener('input', function () { obj[key] = el.value; }); return el; }
-    add(body, [field('교재 제목', inp(d, 'title')), field('성경 번역본 (모르면 비워 둠 → 미확인 표시)', inp(d, 'version'))]);
+    var sa = h('input', { type: 'checkbox', checked: !!d.showAnswers, onchange: function () { d.showAnswers = sa.checked; } });
+    add(body, [field('교재 제목', inp(d, 'title')), field('성경 번역본 (모르면 비워 둠 → 미확인 표시)', inp(d, 'version')), h('label', { class: 'chk' }, sa, '질문과 답변 바로 표시')]);
     d.lessons.forEach(function (L, i) {
       var refs = h('input', { type: 'text', value: (L.references || []).join(', ') }); refs.addEventListener('input', function () { L.references = refs.value.split(',').map(function (x) { return x.trim(); }).filter(Boolean); });
       L.closing = L.closing || { summary: '', prayer: '' };
@@ -183,6 +183,7 @@
         L.stages.map(function (S, n) {
           S.levels = S.levels || { beginner: '', advanced: '' };
           return [field((n + 1) + '단계 핵심 질문 · 일반 (한 번에 한 가지)', inp(S, 'question', true)),
+            field((n + 1) + '단계 답변 예시 ("질문과 답변 바로 표시"일 때 질문 아래에 표시)', inp(S, 'answer', true)),
             h('details', null, h('summary', { text: (n + 1) + '단계 난이도별 질문 (새신자 · 심화)' }), h('div', { class: 'meta', text: '같은 본문과 단계 목표를 유지하고 표현과 깊이만 바꿉니다. 비워 두면 그 난이도에서도 일반 질문을 보여 줍니다.' }),
               field('새신자 — 쉬운 단어와 관찰 중심', inp(S.levels, 'beginner', true)), field('심화 — 근거와 해석 차이 탐구', inp(S.levels, 'advanced', true)))];
         }),
@@ -206,8 +207,11 @@
     modal('교재 편집', body);
   }
 
-  /* ---------- 새 교재: 파일 등록 → 분석 → 미리보기 → 설정 → 생성 ---------- */
+  /* ---------- 새 교재: 파일 등록 → 원문 확인 → 학습 설정 → 변환(예상 결과 → A/B 선택) → 결과 HTML ---------- */
+  var STAGES = ['도입', '관찰', '반문·확장', '종합·적용'];
+  var KIND = { rule: '규칙 기반 초안(AI 분석 아님)', ai: '외부 AI 변환 결과(검증 통과 · 검토 필요)', sample: '예시 교재', manual: '직접 편집' };
   function viewNew() {
+    if (W.result) return stepResult();
     stepFile(); if (W.doc) { stepPreview(); stepMeta(); stepGenerate(); }
     if (docs.length) add(root, h('details', null, h('summary', { text: '저장된 추출 결과 (' + docs.length + ')' }), docs.map(function (d) {
       return h('div', { class: 'row' }, h('span', { style: 'flex:1;align-self:center', text: d.name + ' · 블록 ' + d.blocks.length + '개' }),
@@ -222,23 +226,26 @@
   }
   function onProg(done, total, label) { W.prog = { done: done, total: total, label: label }; var p = root.querySelector('[data-prog]'); if (p) { p.textContent = ''; add(p, progressUi()); } }
   function stepFile() {
-    var input = h('input', { type: 'file', accept: '.pdf,.docx,.hwpx,.md,.txt', 'aria-label': '교재 파일 선택', onchange: function () { var f = input.files[0]; if (f) { W = newWizard(); W.file = f; W.meta.title = f.name.replace(/\.[^.]+$/, ''); render(); } } });
+    var input = h('input', { type: 'file', multiple: true, accept: '.pdf,.docx,.hwpx,.md,.txt,.jpg,.jpeg,.png,image/jpeg,image/png', 'aria-label': '교재 파일 선택', onchange: function () {
+      var fs = Array.prototype.slice.call(input.files); if (!fs.length) return;
+      W = newWizard(); W.files = fs; W.meta.title = fs[0].name.replace(/\.[^.]+$/, ''); analyze();
+    } });
     var enc = select([['auto', '인코딩 자동 (UTF-8 우선)'], ['utf-8', 'UTF-8'], ['euc-kr', 'EUC-KR / CP949'], ['utf-16le', 'UTF-16 LE']], W.encoding);
     enc.addEventListener('change', function () { W.encoding = enc.value; });
-    var f = W.file, isText = f && /\.(md|txt)$/i.test(f.name);
+    var fs = W.files, f = fs[0], isText = f && /\.(md|txt)$/i.test(f.name), total = fs.reduce(function (a, x) { return a + x.size; }, 0);
     add(root, h('section', { class: 'step' }, h('h2', { text: '파일 등록' }),
-      h('div', { class: 'filebox' }, h('p', { text: 'PDF · DOCX · HWPX · MD · TXT (최대 30MB, PDF 200쪽 권장)' }), input,
-        f ? h('p', null, h('strong', { text: f.name }), h('span', { class: 'meta', text: '형식 ' + (f.name.split('.').pop() || '?').toUpperCase() + ' · 크기 ' + size(f.size) })) : null),
-      h('div', { class: 'meta', text: '파일은 이 기기의 브라우저 안에서만 분석하며 서버로 보내지 않습니다. 분석 라이브러리를 처음 불러올 때는 인터넷이 필요합니다.' }),
+      h('div', { class: 'filebox' }, h('p', { text: 'PDF · DOCX · HWPX · MD · TXT · JPG · PNG (최대 30MB)' }), input,
+        f ? h('p', null, h('strong', { text: f.name + (fs.length > 1 ? ' 외 ' + (fs.length - 1) + '개' : '') }), h('span', { class: 'meta', text: '크기 ' + size(total) })) : null),
+      h('div', { class: 'meta', text: '파일을 고르면 바로 분석합니다. 사진(JPG·PNG)은 글자 인식으로 읽으며 여러 장을 함께 고를 수 있습니다. 파일은 이 기기 안에서만 처리합니다.' }),
       isText ? field('텍스트 인코딩', enc) : null,
-      W.error ? h('div', { class: 'note', role: 'alert' }, W.error, h('div', { class: 'row' }, btn('재시도', analyze))) : null,
+      W.error ? h('div', { class: 'note', role: 'alert' }, W.error, f ? h('div', { class: 'row' }, btn('재시도', analyze)) : null) : null,
       h('div', { 'data-prog': '1' }, progressUi()),
-      f && !W.busy ? h('div', { class: 'row' }, btn(W.doc ? '다시 분석' : '분석 시작', analyze, 'primary')) : null));
+      f && !W.busy && W.doc ? h('div', { class: 'row' }, btn('다시 분석', analyze)) : null));
   }
   function analyze() {
-    if (!W.file || W.busy) return;
-    W.busy = true; W.error = ''; W.doc = null; W.ctrl = new AbortController(); W.prog = { done: 0, total: 1, label: '형식 검사 중…' }; render();
-    X.parse(W.file, W.ctrl.signal, onProg, { encoding: W.encoding, askPassword: function (again) { return window.prompt(again ? '암호가 맞지 않습니다. PDF 암호를 다시 입력하세요.' : '암호로 보호된 PDF입니다. 암호를 입력하세요. (암호는 저장하지 않습니다)'); } })
+    if (!W.files.length || W.busy) return;
+    W.busy = true; W.error = ''; W.doc = null; W.preview = false; W.method = ''; W.ctrl = new AbortController(); W.prog = { done: 0, total: 1, label: '형식 검사 중…' }; render();
+    X.parse(W.files.length > 1 ? W.files : W.files[0], W.ctrl.signal, onProg, { encoding: W.encoding, askPassword: function (again) { return window.prompt(again ? '암호가 맞지 않습니다. PDF 암호를 다시 입력하세요.' : '암호로 보호된 PDF입니다. 암호를 입력하세요. (암호는 저장하지 않습니다)'); } })
       .then(function (doc) { doc.id = 'doc' + Date.now().toString(36); W.doc = doc; W.starts = C.autoStarts(doc.blocks); return saveDoc(); })
       .catch(function (e) { W.error = e.name === 'AbortError' ? '분석을 취소했습니다.' : (e.message || String(e)); })
       .then(function () { W.busy = false; W.prog = null; W.ctrl = null; render(); });
@@ -252,15 +259,16 @@
       .then(function () { W.busy = false; W.prog = null; W.ctrl = null; render(); });
   }
   function stepPreview() {
-    var doc = W.doc, sec = h('section', { class: 'step' }, h('h2', { text: '분석 결과 미리보기 · 수정' }));
+    var doc = W.doc, sec = h('section', { class: 'step' }, h('h2', { text: '원문 확인' }));
     var refs = C.findRefs(doc.blocks.map(function (b) { return b.text; }).join('\n'));
-    add(sec, [h('div', { class: 'info', text: doc.name + ' · ' + doc.format.toUpperCase() + ' · 블록 ' + doc.blocks.length + '개 · ' + (doc.complete ? '추출 완료' : '일부 미완료(아래 경고 확인)') }),
-    doc.warnings.length ? h('div', { class: 'note' }, h('strong', { text: '추출 실패·주의 목록' }), h('ul', { class: 'warns' }, doc.warnings.map(function (w) { return h('li', { text: w }); }))) : null,
+    add(sec, [h('div', { class: 'info', text: doc.name + ' · 블록 ' + doc.blocks.length + '개 · ' + (doc.complete ? '추출 완료' : '일부 미완료') + (refs.length ? ' · 장절: ' + refs.slice(0, 4).join(', ') : ' · 장절을 찾지 못함') }),
     (doc.ocrPages || []).length && doc._pdf ? h('div', { class: 'row' }, btn('스캔 페이지 OCR 실행 (' + doc.ocrPages.length + '쪽)', runOcr)) : null,
-    (doc.ocrPages || []).length && !doc._pdf ? h('div', { class: 'meta', text: 'OCR을 하려면 원본 PDF를 다시 등록해 분석해 주세요.' }) : null,
-    h('div', { class: 'meta', text: '성경 장절 후보(원본과 대조 필요): ' + (refs.length ? refs.slice(0, 20).join(' · ') : '찾지 못함') }),
-    h('div', { class: 'meta', text: '아래는 원문에서 추출한 블록입니다. 순서가 틀리면 ↑↓로 옮기고, 잘못 읽힌 글자는 "수정"으로 고치세요. 새 과가 시작되는 블록에 "과 시작"을 표시하면 과가 나뉩니다. 표시가 없으면 전체를 한 과로 봅니다.' })]);
-    var list = h('div'); add(sec, list);
+    (doc.ocrPages || []).length && !doc._pdf ? h('div', { class: 'meta', text: 'OCR을 하려면 원본 PDF를 다시 등록해 주세요.' }) : null,
+    doc.warnings.length ? h('details', null, h('summary', { text: '주의 사항 (' + doc.warnings.length + ')' }), h('ul', { class: 'warns' }, doc.warnings.map(function (w) { return h('li', { text: w }); }))) : null]);
+    var list = h('div');
+    add(sec, h('details', { open: W.openBlocks, ontoggle: function (e) { W.openBlocks = e.target.open; } }, h('summary', { text: '원문 블록 확인 · 수정 (' + doc.blocks.length + '개)' }),
+      h('div', { class: 'meta', text: '틀린 글자는 "수정", 순서는 ↑↓, 새 과가 시작되는 곳은 "과 시작"을 표시하세요.' }), list,
+      h('div', { class: 'row' }, btn('+ 누락된 내용 직접 추가', function () { doc.blocks.push({ id: 'u' + Date.now().toString(36), kind: 'paragraph', text: '(여기에 누락된 내용을 입력하세요)', location: '사용자 추가', edited: true }); saveDoc(); render(); }))));
     function draw() {
       list.textContent = '';
       doc.blocks.forEach(function (b, i) {
@@ -280,75 +288,116 @@
       });
     }
     draw();
-    add(sec, h('div', { class: 'row' }, btn('+ 누락된 내용 직접 추가', function () { doc.blocks.push({ id: 'u' + Date.now().toString(36), kind: 'paragraph', text: '(여기에 누락된 내용을 입력하세요)', location: '사용자 추가', edited: true }); saveDoc(); render(); })));
     root.appendChild(sec);
   }
   function srcLessons() { return C.splitLessons(W.doc, W.starts); }
   function chosen() { return srcLessons().filter(function (L, i) { return !W.skip[i]; }); }
+  function updExpect() { var box = root.querySelector('[data-expect]'); if (box) drawExpect(box); }
   function stepMeta() {
-    var m = W.meta, ls = srcLessons();
-    function bind(el, key, num) { el.addEventListener('input', function () { m[key] = num ? +el.value : el.value; }); el.addEventListener('change', function () { m[key] = num ? +el.value : el.value; }); return el; }
+    var m = W.meta, ls = srcLessons(), pd = h('div', { class: 'meta' });
+    function bind(el, key, num) { function set() { m[key] = num ? +el.value : el.value; } el.addEventListener('input', set); el.addEventListener('change', function () { set(); updExpect(); }); return el; }
+    function showPat() { pd.textContent = C.PATTERNS[m.pattern].desc; }
+    var pat = bind(select(Object.keys(C.PATTERNS).map(function (k) { return [k, C.PATTERNS[k].name + ' — ' + k + ' 권장']; }), m.pattern), 'pattern');
+    pat.addEventListener('change', showPat);
+    var aud = bind(select(Object.keys(C.PATTERNS), m.audience), 'audience');
+    aud.addEventListener('change', function () { m.pattern = m.audience; pat.value = m.pattern; showPat(); updExpect(); });
+    var sa = h('input', { type: 'checkbox', checked: m.showAnswers, onchange: function () { m.showAnswers = sa.checked; updExpect(); } });
+    showPat();
     add(root, h('section', { class: 'step' }, h('h2', { text: '학습 설정' }),
       field('교재 제목', bind(h('input', { type: 'text', value: m.title }), 'title')),
-      field('대상', bind(select(['새신자', '청년', '장년 소그룹', '제자양육', '개인 묵상'], m.audience), 'audience')),
+      field('대상', aud),
+      field('질문 형태 (대상에 맞춰 자동 선택 · 바꿀 수 있음)', pat), pd,
+      h('label', { class: 'chk' }, sa, '질문과 답변 바로 표시 (질문 아래에 답변 예시를 함께 보여 줍니다)'),
       field('시간', bind(select([[30, '30분'], [60, '60분'], [90, '90분']], m.minutes), 'minutes', true)),
       field('인원', bind(h('input', { type: 'text', value: m.people }), 'people')),
-      field('성경 번역본 (원본 교재의 번역본 · 모르면 비워 둠)', bind(h('input', { type: 'text', value: m.version, placeholder: '예: 개역개정 — 불명확하면 미확인으로 표시됩니다' }), 'version')),
-      h('label', { text: '변환 범위 (' + ls.length + '개 과 후보)' }),
-      ls.map(function (L, i) { var c = h('input', { type: 'checkbox', checked: !W.skip[i], onchange: function () { W.skip[i] = !c.checked; } }); return h('label', { class: 'chk' }, c, (i + 1) + '. ' + L.title + (L.references.length ? ' — ' + L.references.slice(0, 2).join(', ') : ' — 장절 미확인') + ' (' + L.loc + ')'); })));
+      field('성경 번역본 (모르면 비워 둠)', bind(h('input', { type: 'text', value: m.version, placeholder: '예: 개역개정' }), 'version')),
+      ls.length > 1 ? [h('label', { text: '변환 범위 (' + ls.length + '개 과)' }),
+        ls.map(function (L, i) { var c = h('input', { type: 'checkbox', checked: !W.skip[i], onchange: function () { W.skip[i] = !c.checked; updExpect(); } }); return h('label', { class: 'chk' }, c, (i + 1) + '. ' + L.title + (L.references.length ? ' — ' + L.references.slice(0, 2).join(', ') : ' — 장절 미확인')); })] : null));
   }
-  function finish(book) { return store.put('books', book).then(function () { tab = 'lib'; return refresh(); }).then(function () { window.scrollTo(0, 0); toast('"' + book.title + '" 교재를 만들었습니다. 편집에서 질문을 다듬고 학습을 시작하세요.'); }); }
   function meta() { return Object.assign({}, W.meta, { title: W.meta.title || W.doc.name, sourceName: W.doc.name }); }
+  function finish(book) { return store.put('books', book).then(function () { W.result = book; return refresh(); }).then(function () { window.scrollTo(0, 0); toast('교재를 만들어 "내 교재"에 저장했습니다.'); }); }
+  /* 예상 결과: 현재 설정으로 만든 규칙 기반 초안을 그대로 보여 준다(B 방식의 실제 결과와 같다) */
+  function drawExpect(box) {
+    box.textContent = '';
+    var ls = chosen(); if (!ls.length) { add(box, h('div', { class: 'note', text: '변환할 과를 하나 이상 선택하세요.' })); return; }
+    var b = C.ruleBook(meta(), ls, []);
+    add(box, h('div', { class: 'info', text: b.audience + ' · ' + b.pattern + ' · ' + b.minutes + '분 · ' + b.lessons.length + '개 과 · ' + (b.showAnswers ? '질문과 답변 함께 표시' : '질문만 표시') }));
+    b.lessons.forEach(function (L, i) {
+      add(box, h('details', { class: 'expect', open: i === 0 }, h('summary', { text: (i + 1) + '과 · ' + L.title + (L.references.length ? ' (' + L.references[0] + ')' : '') }),
+        L.stages.map(function (S, n) { return h('div', { class: 'qa' }, h('span', { class: 'badge', text: (n + 1) + '단계 · ' + STAGES[n] }), h('p', { class: 'eq', text: 'Q. ' + S.question }), b.showAnswers ? h('p', { class: 'ea', text: 'A. ' + S.answer }) : null); })));
+    });
+  }
+  function applyAi(raw) {
+    var ls = chosen(), r = C.importAi(raw, ls, meta());
+    W.aiErrors = r.errors; W.aiWarnings = r.warnings;
+    if (r.errors.length) { render(); toast('AI 결과에 빠진 항목이 있어 교재를 만들지 않았습니다.'); return; }
+    W.aiRaw = '';
+    finish(C.makeBook(meta(), r.lessons, 'ai', W.doc.warnings.concat(r.warnings).concat(['성경 번역본: ' + (W.meta.version || '미확인')])));
+  }
   function stepGenerate() {
-    var ta = h('textarea', { class: 'sm', placeholder: '외부 AI가 돌려준 JSON 결과를 붙여 넣으세요', 'aria-label': 'AI 결과 붙여넣기' });
-    var ep = h('input', { type: 'url', placeholder: 'https://…/convert  (직접 운영하는 서버리스 프록시)' }), ok = h('input', { type: 'checkbox' }), ps = h('div', { class: 'meta', role: 'status' }), tk = h('input', { type: 'text', autocomplete: 'off', placeholder: '프록시 접속 코드 (없으면 비워 둠 · 저장하지 않음)' });
-    function applyAi(raw) {
-      var ls = chosen(), r = C.importAi(raw, ls, meta());
-      W.aiErrors = r.errors; W.aiWarnings = r.warnings;
-      if (r.errors.length) { render(); toast('AI 결과에 누락이 있어 교재를 만들지 않았습니다. 아래 수정 요청을 AI에 보내 다시 받아 주세요.'); return false; }
-      var book = C.makeBook(meta(), r.lessons, 'ai', W.doc.warnings.concat(r.warnings).concat(['성경 번역본: ' + (W.meta.version || '미확인')]));
-      finish(book); return true;
-    }
-    add(root, h('section', { class: 'step' }, h('h2', { text: '질문 중심 교재 생성' }),
-      h('div', { class: 'card' }, h('h3', { text: 'A. 외부 AI로 변환 (권장 · AI 미연결 상태)' }),
-        h('div', { class: 'meta', text: '이 앱에는 AI가 연결되어 있지 않습니다. 변환 지침과 추출한 원문을 묶은 요청을 복사해 사용하시는 AI에 붙여 넣고, 돌려받은 JSON을 아래에 붙여 넣으세요. 복사한 내용을 외부 AI에 보내는 것은 사용자가 직접 결정합니다(개인정보가 있는 문서 주의).' }),
-        h('div', { class: 'row' }, btn('전체 요청 복사', function () { var ls = chosen(); if (!ls.length) return toast('변환할 과를 선택하세요.'); copyText(C.aiPrompt(meta(), ls)); }, 'primary'),
-          chosen().length > 1 ? btn('과별로 나누어 복사 (긴 문서)', function () {
-            var ls = chosen(), body = h('div', null, h('div', { class: 'meta', text: '과마다 요청을 복사해 받은 JSON의 lessons 항목을 순서대로 하나의 lessons 배열로 합쳐 붙여 넣으세요.' }), ls.map(function (L, i) { return h('div', { class: 'row' }, btn((i + 1) + '. ' + L.title.slice(0, 24) + ' 요청 복사', function () { copyText(C.aiPrompt(meta(), [L])); })); }));
-            modal('과별 요청 복사', body);
-          }) : null), ta,
-        h('div', { class: 'row' }, btn('결과 가져오기 · 검증', function () { applyAi(ta.value); })),
-        W.aiErrors.length ? h('div', { class: 'note', role: 'alert' }, h('strong', { text: '검증 실패 — 재생성 또는 수정 요청 필요' }), h('ul', { class: 'warns' }, W.aiErrors.map(function (e) { return h('li', { text: e }); })),
-          h('div', { class: 'row' }, btn('수정 요청 문구 복사', function () { copyText('방금 결과에 다음 문제가 있습니다. 같은 JSON 형식으로 전체를 다시 출력하시오.\n- ' + W.aiErrors.join('\n- ')); }))) : null),
-      h('div', { class: 'card' }, h('h3', { text: 'B. 규칙 기반 초안 (AI 분석 아님)' }),
-        h('div', { class: 'meta', text: 'AI 없이 바로 만들 수 있습니다. 4단계 틀 질문에 제목과 장절만 넣은 초안이며, 원본의 질문은 꼬리 질문으로, 해설은 인도자용 발췌로 옮깁니다. 반드시 편집에서 본문에 맞게 다듬어 주세요.' }),
-        h('div', { class: 'row' }, btn('규칙 기반 초안 만들기', function () { var ls = chosen(); if (!ls.length) return toast('변환할 과를 선택하세요.'); finish(C.ruleBook(meta(), ls, W.doc.warnings)); }))),
-      h('details', null, h('summary', { text: 'C. AI 프록시 연결 (선택 · 고급)' }),
-        h('div', { class: 'meta', text: 'API 키는 브라우저에 넣지 않습니다. 인증·요청 제한을 갖춘 서버리스 프록시를 직접 운영하는 경우에만 주소를 입력하세요. 규격: POST {"mode":"convert","prompt":"..."} → {"text":"<JSON 문자열>"} (설정 예제: proxy/worker.example.js). 제공자별 무료 한도는 다르며 무제한 무료를 보장하지 않습니다. 로컬 모의 프록시로만 시험했고 실제 AI 제공자와는 시험하지 않았습니다.' }),
-        field('프록시 주소', ep), field('접속 코드', tk), h('label', { class: 'chk' }, ok, '추출한 교재 원문을 위 주소로 전송하는 데 동의합니다'), ps,
-        h('div', { class: 'row' }, btn('AI로 생성', function () {
-          var ls = chosen();
-          if (!/^https:\/\/|^http:\/\/(localhost|127\.0\.0\.1)(:|\/)/.test(ep.value)) return (ps.textContent = 'HTTPS 프록시 주소를 입력하세요.');
-          if (!ok.checked) return (ps.textContent = '전송 동의가 필요합니다.');
-          if (!ls.length) return (ps.textContent = '변환할 과를 선택하세요.');
-          var out = [], i = 0; W.ctrl = new AbortController();
-          (function next() {
-            if (i >= ls.length) { ps.textContent = '응답을 검증합니다…'; applyAi(JSON.stringify({ lessons: out })); return; }
-            ps.textContent = 'AI 변환 중… ' + (i + 1) + ' / ' + ls.length + '과';
-            var hd = { 'Content-Type': 'application/json' }; if (tk.value.trim()) hd['X-QBS-Token'] = tk.value.trim();
-            fetch(ep.value, { method: 'POST', headers: hd, body: JSON.stringify({ mode: 'convert', prompt: C.aiPrompt(meta(), [ls[i]]) }), signal: W.ctrl.signal })
-              .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
-              .then(function (d) { var j = C.parseJson(d.text || ''); out = out.concat(j.lessons || []); i++; next(); })
-              .catch(function (e) { ps.textContent = (e.name === 'AbortError' ? '취소했습니다.' : 'AI 연결 실패: ' + e.message + ' — 다시 시도하거나 A/B 방법을 이용하세요.'); });
-          })();
-        }), btn('취소', function () { if (W.ctrl) W.ctrl.abort(); })))));
+    function need() { if (chosen().length) return false; toast('변환할 과를 선택하세요.'); return true; }
+    var sec = h('section', { class: 'step' }, h('h2', { text: '질문 중심 교재 변환' }),
+      h('div', { class: 'row' }, btn('질문중심교재 변환', function () { if (need()) return; W.preview = true; render(); var e = root.querySelector('[data-expect]'); if (e) e.scrollIntoView({ block: 'center' }); }, 'primary big')),
+      W.preview ? null : h('div', { class: 'meta', text: '누르면 예상 결과를 먼저 보여 드립니다.' }));
+    root.appendChild(sec);
+    if (!W.preview) return;
+    var box = h('div', { 'data-expect': '1' }); drawExpect(box);
+    add(sec, [h('h3', { text: '예상 결과' }), box,
+      h('div', { class: 'meta', text: '확인했으면 방식을 고르세요. A는 AI가 본문에 맞게 질문을 다듬고, B는 위 내용 그대로 바로 만듭니다.' }),
+      h('div', { class: 'row pick' },
+        btn('A 방식 · AI로 다듬기', function () { if (need()) return; W.method = 'A'; W.aiErrors = []; copyText(C.aiPrompt(meta(), chosen())); render(); }, 'primary'),
+        btn('B 방식 · 바로 만들기', function () { if (need()) return; finish(C.ruleBook(meta(), chosen(), W.doc.warnings)); }, 'primary'))]);
+    if (W.method !== 'A') return;
+    var ta = h('textarea', { class: 'sm', value: W.aiRaw, placeholder: 'AI가 준 결과를 여기에 붙여 넣으세요', 'aria-label': 'AI 결과 붙여넣기' });
+    ta.addEventListener('input', function () { W.aiRaw = ta.value; });
+    ta.addEventListener('paste', function () { setTimeout(function () { W.aiRaw = ta.value; if (ta.value.trim()) applyAi(ta.value); }, 0); });
+    add(sec, h('div', { class: 'card' }, h('h3', { text: 'A 방식 진행' }),
+      h('ol', null, h('li', { text: '요청을 복사했습니다. 사용하는 AI에 붙여 넣으세요.' }), h('li', { text: 'AI가 준 결과를 아래에 붙여 넣으면 바로 교재가 만들어집니다.' })), ta,
+      h('div', { class: 'row' }, btn('결과로 교재 만들기', function () { applyAi(ta.value); }, 'primary'),
+        btn('요청 다시 복사', function () { copyText(C.aiPrompt(meta(), chosen())); }),
+        chosen().length > 1 ? btn('과별로 나누어 복사', function () {
+          var ls = chosen(), body = h('div', null, h('div', { class: 'meta', text: '과마다 받은 결과의 lessons 항목을 순서대로 하나의 lessons 배열로 합쳐 붙여 넣으세요.' }), ls.map(function (L, i) { return h('div', { class: 'row' }, btn((i + 1) + '. ' + L.title.slice(0, 24) + ' 요청 복사', function () { copyText(C.aiPrompt(meta(), [L])); })); }));
+          modal('과별 요청 복사', body);
+        }) : null),
+      W.aiErrors.length ? h('div', { class: 'note', role: 'alert' }, h('strong', { text: 'AI 결과에 빠진 항목이 있습니다' }), h('ul', { class: 'warns' }, W.aiErrors.map(function (e) { return h('li', { text: e }); })),
+        h('div', { class: 'row' }, btn('수정 요청 복사', function () { copyText('방금 결과에 다음 문제가 있습니다. 같은 JSON 형식으로 전체를 다시 출력하시오.\n- ' + W.aiErrors.join('\n- ')); }))) : null));
+  }
+  /* 파일 공유(외부공유): 기기의 공유 메뉴로 HTML 파일을 넘긴다 */
+  function shareFile(b, variant, say) {
+    if (variant !== 'learner' && !window.confirm('인도자용 해설이 포함된 파일입니다. 학습자에게 미리 공개되지 않도록 받는 사람을 확인하셨나요?')) return;
+    buildVariant(b, variant).then(function (html) {
+      var f = new File([html], P.fileName(b, variant), { type: 'text/html' });
+      if (!navigator.canShare || !navigator.canShare({ files: [f] })) { say('이 브라우저는 파일 공유를 지원하지 않습니다. "HTML 저장"으로 내려받아 메신저·메일로 보내 주세요.'); return; }
+      navigator.share({ files: [f], title: b.title }).then(function () { say('공유 메뉴로 전달했습니다.'); }, function (e) { say(e && e.name === 'AbortError' ? '공유를 취소했습니다.' : '공유하지 못했습니다. "HTML 저장"으로 내려받아 보내 주세요.'); });
+    }, fail);
+  }
+  function stepResult() {
+    var b = W.result, status = h('div', { class: 'meta', role: 'status' }), name = h('strong');
+    var variant = select([['integrated', '통합형 (학습자·인도자 겸용)'], ['learner', '학습자용'], ['leader', '인도자용']], 'integrated');
+    function nm() { name.textContent = P.fileName(b, variant.value); }
+    function make(fn) { buildVariant(b, variant.value).then(function (html) { fn(html, P.fileName(b, variant.value)); }, fail); }
+    variant.addEventListener('change', nm); nm();
+    add(root, h('section', { class: 'card result' }, h('h2', { text: '✓ 변환 완료' }),
+      h('p', null, '📄 ', name), h('span', { class: 'meta', text: b.lessons.length + '개 과 · ' + (KIND[b.draftKind] || '') + ' · "내 교재"에 저장됨' }),
+      field('HTML 파일 종류', variant),
+      h('div', { class: 'row' },
+        btn('미리보기', function () { make(function (html, n) { overlay(html, { preview: true, title: n, name: n }); }); }, 'primary'),
+        btn('외부공유', function () { shareFile(b, variant.value, function (t) { status.textContent = t; }); }, 'primary'),
+        btn('HTML 저장', function () { make(function (html, n) { download(n, html); }); }),
+        btn('취소', function () {
+          if (!window.confirm('이 변환 결과를 삭제하고 변환 화면으로 돌아갈까요?')) return;
+          store.del('books', b.id).then(function () { W.result = null; return refresh(); }).then(function () { toast('변환을 취소했습니다. 설정을 바꿔 다시 변환할 수 있습니다.'); });
+        })), status,
+      h('div', { class: 'row' }, btn('질문 다듬기 (편집)', function () { editor(b); }), btn('다른 교재 만들기', function () { W = newWizard(); render(); window.scrollTo(0, 0); }))));
   }
 
   /* ---------- 안내 ---------- */
   function viewHelp() {
-    add(root, [h('div', { class: 'card' }, h('h2', { text: '사용 순서' }), h('ol', null, ['새 교재 만들기에서 파일을 고르고 "분석 시작"을 누릅니다.', '추출된 원문을 확인하고 틀린 곳·순서·과 경계를 고칩니다.', '대상·시간·범위를 정하고, 외부 AI 변환 또는 규칙 기반 초안으로 교재를 만듭니다.', '내 교재에서 학습하거나, 통합형·학습자용·인도자용 HTML로 내보내 공유합니다.'].map(function (t) { return h('li', { text: t }); }))),
+    add(root, [h('div', { class: 'card' }, h('h2', { text: '사용 순서' }), h('ol', null, ['새 교재 만들기에서 파일(문서 또는 사진)을 고르면 바로 분석합니다.', '학습 설정에서 대상을 고르면 그에 맞는 질문 형태가 정해집니다.', '"질문중심교재 변환"을 눌러 예상 결과를 확인하고 A 방식(AI로 다듬기) 또는 B 방식(바로 만들기)을 고릅니다.', '완성된 HTML을 미리보기·외부공유·저장하거나, 내 교재에서 학습합니다.'].map(function (t) { return h('li', { text: t }); }))),
     h('div', { class: 'card' }, h('h2', { text: '알아 둘 점' }), h('ul', null, [
-      '문서 분석은 브라우저 안에서 이루어지며, 사용자가 직접 복사해 보내거나 프록시 전송에 동의하지 않는 한 문서를 외부로 보내지 않습니다.',
+      '문서 분석은 브라우저 안에서 이루어지며, 사용자가 직접 복사해 외부 AI에 보내지 않는 한 문서를 외부로 보내지 않습니다.',
+      'A 방식은 이 앱에 AI가 연결되어 있지 않아, 복사된 요청을 사용하는 AI에 붙여 넣고 결과를 다시 붙여 넣는 방식입니다. B 방식은 AI 분석이 아닌 규칙 기반 초안입니다.',
+      '사진(JPG·PNG)과 스캔 문서는 글자 인식(OCR)으로 읽으므로 틀린 글자가 있을 수 있습니다.',
       '구형 HWP(바이너리), 암호화·DRM 문서는 지원하지 않습니다. HWPX로 저장해 등록하세요.',
       'PDF의 다단·표, DOCX의 텍스트 상자·각주, 그림 속 글자는 누락될 수 있어 원본 대조가 필요합니다. OCR 결과는 확정된 성경 본문이 아닙니다.',
       '성경 본문은 원본 교재에 실린 인용문만 그대로 옮깁니다. 번역본이 확인되지 않으면 "미확인"으로 표시합니다.',

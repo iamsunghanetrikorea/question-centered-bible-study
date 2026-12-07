@@ -303,11 +303,51 @@
     return doc;
   }
 
+  /* ---------- JPG / PNG (사진·스캔 이미지 → OCR) ---------- */
+  function isImage(file) { return /^(jpe?g|png)$/.test(ext(file.name)); }
+  function imageKind(u8) {
+    if (u8.length > 3 && u8[0] === 0xff && u8[1] === 0xd8 && u8[2] === 0xff) return 'jpg';
+    if (u8.length > 7 && u8[0] === 0x89 && u8[1] === 0x50 && u8[2] === 0x4e && u8[3] === 0x47) return 'png';
+    return '';
+  }
+  function parseImages(files, signal, onProgress) {
+    var doc = { name: files[0].name + (files.length > 1 ? ' 외 ' + (files.length - 1) + '장' : ''), format: ext(files[0].name) === 'png' ? 'png' : 'jpg', blocks: [], warnings: [], complete: true }, mk = maker(doc), failed = [];
+    var bad = files.filter(function (f) { return !isImage(f); })[0];
+    if (bad) return Promise.reject(new Error('여러 파일은 이미지(JPG·PNG)끼리만 함께 등록할 수 있습니다: ' + bad.name));
+    if (files.reduce(function (a, f) { return a + f.size; }, 0) > LIMIT.file) return Promise.reject(new Error('이미지 전체 크기가 제한(30MB)을 넘습니다. 나누어 등록해 주세요.'));
+    onProgress(0, files.length, '글자 인식(OCR) 준비 중… 처음에는 인식 모델을 내려받습니다');
+    return Promise.all(files.map(function (f) { return f.slice(0, 16).arrayBuffer(); })).then(function (heads) {
+      heads.forEach(function (b, i) { if (!imageKind(new Uint8Array(b))) throw new Error('"' + files[i].name + '"은(는) 확장자와 달리 JPG/PNG 이미지가 아닙니다(손상 가능).'); });
+      return loadScript(LIB.tesseract);
+    }).then(function () { aborted(signal); return window.Tesseract.createWorker(['kor', 'eng']); }).then(function (worker) {
+      var p = Promise.resolve();
+      files.forEach(function (f, i) {
+        p = p.then(function () {
+          aborted(signal); onProgress(i, files.length, '글자 인식 ' + (i + 1) + ' / ' + files.length + '장 — ' + f.name);
+          return worker.recognize(f).then(function (r) {
+            var text = (r.data.text || '').trim(), conf = Math.round(r.data.confidence || 0), loc = '이미지 ' + (i + 1);
+            if (!text) { failed.push(f.name); return; }
+            text.split(/\n\s*\n/).forEach(function (t) { t = t.trim(); if (t) mk(HEAD_RE.test(t) && t.length < 60 ? 'heading' : 'paragraph', t, loc + ' (OCR)', { confidence: conf }); });
+            if (conf < 70) doc.warnings.push(loc + ' 인식 신뢰도 ' + conf + '% — 원본과 반드시 대조하세요.');
+          }, function () { failed.push(f.name); });
+        });
+      });
+      return p.then(function () {
+        if (failed.length) { doc.warnings.push('글자를 읽지 못한 이미지: ' + failed.join(', ')); doc.complete = false; }
+        if (!doc.blocks.length) throw new Error('이미지에서 글자를 읽지 못했습니다. 더 선명한 사진으로 다시 시도해 주세요.');
+        doc.warnings.push('이미지 글자 인식(OCR) 결과입니다. 틀린 글자가 있을 수 있으니 장절과 인용문을 원본과 대조하세요.');
+        onProgress(files.length, files.length, '글자 인식 완료'); return worker.terminate();
+      }).then(function () { return doc; }, function (e) { worker.terminate(); throw e; });
+    });
+  }
+
   /* ---------- 진입점: DocumentParser.parse ---------- */
   function parse(file, signal, onProgress, opts) {
     opts = opts || {}; onProgress = onProgress || function () { };
+    var files = Array.isArray(file) ? file : [file]; file = files[0];
+    if (files.length > 1 || isImage(file)) return parseImages(files, signal, onProgress);
     var e = ext(file.name);
-    if (['pdf', 'docx', 'hwpx', 'md', 'txt', 'hwp', 'doc'].indexOf(e) < 0) return Promise.reject(new Error('지원하지 않는 형식입니다(.' + (e || '?') + '). PDF, DOCX, HWPX, MD, TXT만 등록할 수 있습니다.'));
+    if (['pdf', 'docx', 'hwpx', 'md', 'txt', 'hwp', 'doc'].indexOf(e) < 0) return Promise.reject(new Error('지원하지 않는 형식입니다(.' + (e || '?') + '). PDF, DOCX, HWPX, MD, TXT, JPG, PNG만 등록할 수 있습니다.'));
     if (file.size > LIMIT.file) return Promise.reject(new Error('파일이 ' + Math.round(file.size / 1048576) + 'MB로 제한(30MB)을 넘습니다. 문서를 나누어 등록해 주세요.'));
     if (!file.size) return Promise.reject(new Error('빈 파일입니다.'));
     return file.arrayBuffer().then(function (buf) {

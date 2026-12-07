@@ -37,7 +37,7 @@
       if (L.closing) { put(L.id + '.closing.summary', L.closing.summary); put(L.id + '.closing.prayer', L.closing.prayer); }
       (L.stages || []).forEach(function (S, n) {
         var sid = stageId(L, n);
-        put(sid + '.q', S.question);
+        put(sid + '.q', S.question); put(sid + '.a', S.answer);
         if (S.levels) { put(sid + '.q.beginner', S.levels.beginner); put(sid + '.q.advanced', S.levels.advanced); }
         (S.hints || []).forEach(function (x, i) { put(sid + '.h' + i, x.text); });
         (S.followUps || []).forEach(function (x, i) { put(sid + '.f' + i, x.question); });
@@ -194,7 +194,7 @@
   function remove(key) { delete mem[key]; if (storageOk) { try { localStorage.removeItem(key); } catch (e) { } } }
   var K = 'qbs:' + (book.id || book.title) + ':';
   var prefs = load('qbs:prefs', {});
-  var state = Object.assign({ tab: 'home', lesson: 0, stage: 0, mode: 'learner', view: 'orig', tlang: 'zh-Hans', slang: 'auto', pron: true, jaMode: 'furi', hints: {}, started: false, level: 'general', minutes: [30, 60, 90].indexOf(+book.minutes) >= 0 ? +book.minutes : 60 },
+  var state = Object.assign({ tab: 'home', lesson: 0, stage: 0, mode: 'learner', view: 'orig', tlang: 'zh-Hans', slang: 'auto', pron: true, jaMode: 'furi', hints: {}, started: false, level: LEVELS[book.level] ? book.level : 'general', minutes: [30, 60, 90].indexOf(+book.minutes) >= 0 ? +book.minutes : 60 },
     load(K + 'state', {}), { font: prefs.fontSize || 18, uiLang: prefs.language || (UI_LANGS.indexOf(book.lang) >= 0 ? book.lang : 'ko'), rate: prefs.rate || 1, voice: prefs.voice || '' });
   if (book.variant === 'leader' && canLeader) state.mode = 'leader';
   if (!canLeader) state.mode = 'learner';
@@ -392,6 +392,7 @@
     add(m, h('ol', { class: 'steps', 'aria-label': T('stage') + ' ' + (n + 1) + ' / 4' }, [0, 1, 2, 3].map(function (i) { return h('li', { class: i < n ? 'done' : i === n ? 'cur' : '' }); })));
     if (n === 0 && L.guide) add(m, h('div', { class: 'info' }, h('strong', { text: T('guide') + ' ' }), tnode(L.id + '.guide', L.guide)));
     add(m, h('div', { class: 'card' }, h('span', { class: 'badge', text: (n + 1) + T('stage') + ' · ' + T('s' + (n + 1)) + (state.level !== 'general' ? ' · ' + LEVELS[state.level] : '') }), tnode(q.key, q.text, 'q')));
+    if (book.showAnswers && S.answer) add(m, h('div', { class: 'card ans' }, h('span', { class: 'badge', text: '답변 예시' }), tnode(sid + '.a', S.answer, 'pre')));
     add(m, mediaFor(L, n + 1));
     if (state.mode === 'leader' && L.leader) add(m, leaderStage(L, n));
     var shown = state.hints[sid] || 0, hints = (S.hints || []).slice(0, 3);

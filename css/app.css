@@ -27,3 +27,10 @@ details{border:1px solid var(--line);border-radius:.6rem;padding:.4rem .8rem;mar
 summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-weight:700}
 textarea.code{font-family:ui-monospace,Consolas,monospace;font-size:.75rem;min-height:14rem}
 textarea.sm{min-height:3.6rem}
+button.big{width:100%;font-size:1.1rem;min-height:3.4rem}
+.row.pick button{flex:1;min-width:11rem;font-size:1rem;min-height:3.2rem}
+.expect .qa{border-top:1px solid var(--line);padding:.6rem 0}
+.expect .eq{font-weight:700;margin:.3rem 0}
+.expect .ea{margin:.2rem 0 0;padding:.4rem .6rem;background:var(--soft);border-radius:.5rem;font-size:.9rem;white-space:pre-wrap}
+.result{border:2px solid var(--acc)}
+.result p{font-size:1.05rem;margin:.4rem 0 .1rem}

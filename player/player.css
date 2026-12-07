@@ -78,6 +78,8 @@ table{border-collapse:collapse;width:100%;font-size:.8rem}td,th{border:1px solid
 /* V7 */
 .chip{display:block;width:100%;text-align:left;font-size:min(.8rem,16px);padding:.45rem .7rem;margin:.5rem 0;border-radius:.6rem;background:var(--card);color:var(--ink)}
 .chip.ok{border-color:var(--acc);color:var(--acc)}
+.card.ans{background:var(--soft);border-color:transparent;margin-top:-.3rem}
+.card.ans .tx{margin-top:.3rem}
 .card.turn{border-left:.3rem solid var(--acc)}
 .card.turn .tx{display:block;font-weight:700;margin:.3rem 0}
 textarea.sm{min-height:4rem;font-size:.85rem}

@@ -53,6 +53,26 @@
     if (/\d/.test(c)) return word + ('013678'.indexOf(c) >= 0 ? a : b);
     return word + a + '(' + b + ')';
   }
+  /* 대상별 질문 형태 패턴. q(제목, 장절) → 4단계 핵심 질문. level은 학습 화면의 기본 난이도, ai는 AI 변환 지침에 덧붙이는 문장 */
+  var PATTERNS = {
+    '새신자': { name: '쉬운 관찰형', level: 'beginner', desc: '쉬운 말로, 본문에서 눈에 보이는 것부터 찾습니다.',
+      ai: '쉬운 단어와 짧은 문장으로 쓴다. 신앙 용어는 풀어 쓰고, 본문에서 눈으로 찾을 수 있는 관찰 질문을 중심으로 한다.',
+      q: function (t, r) { return [t + ' 하면 가장 먼저 떠오르는 생각은 무엇인가요?', josa(r, '을', '를') + ' 천천히 읽어 보세요. 눈에 띄는 말이나 행동 하나를 골라 볼까요?', '방금 고른 말은 ' + r + '의 몇 절에 나오나요?', '오늘 본문에서 기억하고 싶은 한 가지는 무엇인가요?']; } },
+    '청년': { name: '삶 연결 토론형', level: 'general', desc: '일상의 고민에서 출발해 본문과 부딪혀 보고 토론합니다.',
+      ai: '학업·일·관계 같은 일상의 장면에서 출발하고, 서로 다른 의견이 나올 수 있는 토론형 질문으로 쓴다.',
+      q: function (t, r) { return [josa(t, '이라는', '라는') + ' 주제는 요즘 내 일상(학업·일·관계)의 어떤 장면과 닿아 있나요?', josa(r, '을', '를') + ' 두 번 읽어 보세요. 요즘 세상의 기준과 다르게 들리는 말은 무엇인가요?', '그 말대로 산다면 무엇이 가장 어려울까요?', '이번 주 내 일상에서 시도해 볼 한 가지는 무엇인가요?']; } },
+    '장년 소그룹': { name: '4단계 나눔형 (기본)', level: 'general', desc: '통념 → 관찰 → 근거 → 적용 순서로 함께 나눕니다.',
+      ai: '삶의 경험을 나누기 좋은 질문으로 쓰고, 사생활 공개를 강요하지 않는다.',
+      q: function (t, r) { return [josa(t, '이라는', '라는') + ' 주제를 들으면, 일상에서는 보통 어떤 기준으로 이 문제를 판단하나요?', josa(r, '을', '를') + ' 천천히 두 번 읽어 보세요. 본문의 어떤 말이나 행동이 평소 내 생각과 다르게 느껴지나요?', '방금 발견한 내용을 뒷받침하는 구절은 ' + r + ' 안에서 어디인가요?', '오늘 본문에서 발견한 기준을 이번 주 어떤 한 가지 행동으로 옮길 수 있을까요?']; } },
+    '제자양육': { name: '근거 탐구·훈련형', level: 'advanced', desc: '본문 근거를 따져 보고 훈련 과제로 마무리합니다.',
+      ai: '본문 근거와 문맥, 해석의 차이를 따져 묻는 질문으로 쓰고, 4단계는 구체적인 훈련 과제로 이어지게 한다.',
+      q: function (t, r) { return [t + ' 주제에 대해 사람들이 당연하게 여기는 기준은 어떤 전제 위에 서 있나요?', josa(r, '과', '와') + ' 그 앞뒤 문맥을 함께 읽어 보세요. 본문의 강조점은 내가 가진 기준과 어느 지점에서 갈라지나요?', '방금 발견한 내용을 ' + r + '의 구절로 뒷받침한다면, 다르게 해석될 수 있는 부분은 어디인가요?', '오늘 발견한 기준을 이번 주 어떤 훈련 과제 한 가지로 옮길 수 있을까요?']; } },
+    '개인 묵상': { name: '묵상 일기형', level: 'general', desc: '혼자 읽고 "나"에게 묻는 질문과 기도로 정리합니다.',
+      ai: '혼자 읽는 사람에게 묻는 1인칭 묵상 질문으로 쓰고, 4단계는 기도로 정리하게 한다.',
+      q: function (t, r) { return [josa(t, '이라는', '라는') + ' 주제 앞에서 지금 내 마음에 가장 먼저 떠오르는 것은 무엇인가요?', josa(r, '을', '를') + ' 천천히 두 번 읽어 보세요. 마음에 머무는 말이나 장면은 무엇인가요?', '그 말은 지금 내 상황에 무엇을 말하고 있다고 생각하나요?', '오늘 말씀 앞에서 드리고 싶은 기도 한 문장은 무엇인가요?']; } }
+  };
+  function pattern(meta) { return PATTERNS[meta.pattern] || PATTERNS[meta.audience] || PATTERNS['장년 소그룹']; }
+  function clip(s, n) { s = String(s).replace(/\s*\n\s*/g, ' ').trim(); return s.length > n ? s.slice(0, n) + '…' : s; }
   function ruleLesson(src, idx, meta) {
     var ref = src.references[0], refTxt = ref || '오늘 본문', title = src.title;
     var qs = [], quotes = [], expl = [];
@@ -67,12 +87,12 @@
       id: 'L' + (idx + 1), title: title, references: src.references.slice(0, 4), sourceLoc: src.loc, sourceBlockIds: src.blocks.map(function (b) { return b.id; }),
       guide: josa(refTxt, '을', '를') + ' 함께 읽고, 내가 평소 가지고 있던 생각과 본문이 말하는 내용을 차례로 살펴봅니다.',
       passages: quotes.slice(0, 8),
-      stages: [
-        { stage: 1, question: josa('"' + title + '"', '이라는', '라는') + ' 주제를 들으면, 일상에서는 보통 어떤 기준으로 이 문제를 판단하나요?' },
-        { stage: 2, question: josa(refTxt, '을', '를') + ' 천천히 두 번 읽어 보세요. 본문의 어떤 말이나 행동이 평소 내 생각과 다르게 느껴지나요?' },
-        { stage: 3, question: '방금 발견한 내용을 뒷받침하는 구절은 ' + refTxt + ' 안에서 어디인가요?' },
-        { stage: 4, question: '오늘 본문에서 발견한 기준을 이번 주 어떤 한 가지 행동으로 옮길 수 있을까요?' }
-      ],
+      stages: pattern(meta).q('"' + title + '"', refTxt).map(function (q, n) {
+        var ex = expl[n === 1 ? 0 : 1] || expl[0];
+        return { stage: n + 1, question: q, answer: n === 0 ? '정해진 답은 없습니다. 평소 생각을 자유롭게 나눕니다.'
+          : n === 3 ? '정해진 답은 없습니다. 내 말로 정리하고 실천할 한 가지를 정합니다.'
+            : ex ? '원본 교재 해설: ' + clip(ex, 280) : '확인할 곳: ' + refTxt + ' — 원본 교재에서 해설을 찾지 못했습니다. 본문에서 직접 찾아 적어 보세요.' };
+      }),
       closing: { summary: expl.length ? '[원본 교재 해설 발췌 — 변환 과정에서 요약·수정하지 않음]\n' + expl.slice(0, 4).join('\n\n') : '', prayer: '' },
       warnings: ['규칙 기반 초안: 질문은 일반 틀을 장절과 제목으로만 구체화한 것입니다. 본문 인물·사건에 맞게 다듬어 주세요.'],
       media: []
@@ -114,6 +134,7 @@
   function makeBook(meta, lessons, kind, warnings) {
     lessons.forEach(function (L, i) { L.id = 'L' + (i + 1); });
     return { schema: 'qbs-v7', id: newId(), version_id: 1, title: meta.title, lang: meta.lang || 'ko', version: meta.version || '', audience: meta.audience, minutes: meta.minutes, people: meta.people,
+      pattern: pattern(meta).name, level: pattern(meta).level, showAnswers: !!meta.showAnswers,
       draftKind: kind, variant: 'integrated', sourceName: meta.sourceName, createdAt: new Date().toISOString(), warnings: warnings || [], lessons: lessons, translations: {} };
   }
   function ruleBook(meta, srcLessons, docWarnings) {
@@ -135,16 +156,18 @@
     '힌트: 단계마다 최대 3개(1 관찰할 절 → 2 핵심 단어 → 3 관찰 질문). 답을 바로 드러내지 않는다.',
     '난이도: 각 단계의 question은 일반(문맥 비교) 수준으로 쓰고, levels.beginner(새신자: 쉬운 단어와 관찰 중심)와 levels.advanced(심화: 근거와 해석 차이 탐구)를 함께 쓴다. 세 질문은 같은 본문·같은 단계 목표를 다루며 교리와 결론을 바꾸지 않고 표현과 깊이만 달리한다.',
     '암송: memory에는 passages에 실린 성경 인용문 가운데 핵심 구절 1~2개를 글자 그대로 옮긴다. 원본에 본문이 없으면 빈 배열로 둔다(새로 인용하지 않는다).',
+    '답변 예시: 각 단계의 answer에 본문에 근거한 짧은 답변 예시(2~3문장)를 쓴다. 1·4단계처럼 정답이 없는 질문은 "예시"임을 밝힌다.',
     '기존 확인형 질문은 관찰용 보조 질문(꼬리 질문)으로, 설명형 문장은 탐구 질문으로 바꾸고, 핵심 해설은 leaderGuide와 closing으로 옮긴다.'
   ].join('\n');
   var SHAPE = '{"lessons":[{"title":"원본 과 제목","references":["성경 장절"],"sourceBlockIds":["b1"],"guide":"답을 미리 주지 않는 중립적 학습 안내","passages":[{"ref":"장절","text":"원본에 실린 성경 인용문 그대로","version":"번역본 또는 미확인"}],' +
     '"memory":[{"ref":"장절","text":"passages의 인용문 중 암송할 구절 그대로","version":"번역본 또는 미확인"}],' +
-    '"stages":[{"stage":1,"question":"핵심 질문(일반)","levels":{"beginner":"새신자용 질문","advanced":"심화용 질문"},"hints":[{"level":1,"text":"…","reference":"장절"}],"followUps":[{"type":"추상적","question":"…"}]}],' +
+    '"stages":[{"stage":1,"question":"핵심 질문(일반)","answer":"본문에 근거한 답변 예시","levels":{"beginner":"새신자용 질문","advanced":"심화용 질문"},"hints":[{"level":1,"text":"…","reference":"장절"}],"followUps":[{"type":"추상적","question":"…"}]}],' +
     '"closing":{"summary":"마무리 신학적 핵심 정리(학습 완료 후 공개)","prayer":"기도 예시"},' +
     '"leaderGuide":{"goal":"학습 목표","message":"핵심 신학적 메시지","context":"본문 맥락 및 원본 해설 요약","cautions":"주의할 해석, 사실/추론 구분","schedule":"시간표와 생략 가능한 질문","stages":[{"stage":1,"intent":"질문 의도","basis":"근거 구절","expected":"예상 답변(가상)","silence":"침묵 시 보조 질문"}],"mapping":[{"orig":"원본 항목","loc":"위치","conv":"변환 항목","status":"유지|재구성|검토 필요"}]},' +
     '"warnings":["미확인·검토 필요 사항"]}]}';
   function aiPrompt(meta, srcLessons) {
     return GUIDE + '\n\n설정: 대상 ' + meta.audience + ' / 시간 ' + meta.minutes + '분 / 인원 ' + meta.people + ' / 성경 번역본 ' + (meta.version || '미확인(원본 유지)') +
+      '\n질문 형태: ' + pattern(meta).name + ' — ' + pattern(meta).ai +
       '\n\n출력: 설명이나 코드 울타리 없이 아래 형식의 JSON만 출력한다. lessons는 입력한 과의 순서와 개수(' + srcLessons.length + '개)를 그대로 따른다. stages와 leaderGuide.stages는 각각 정확히 4개. sourceBlockIds에는 근거가 된 원본 블록 ID를 적는다.\n' + SHAPE +
       '\n\n===== 원본 교재: ' + meta.sourceName + ' =====\n' +
       srcLessons.map(function (s, i) { return '--- ' + (i + 1) + '번째 과 (제목 후보: ' + s.title + ') ---\n' + s.blocks.map(function (b) { return '[' + b.id + ' | ' + b.location + (b.confidence != null ? ' | OCR 신뢰도 ' + b.confidence + '%' : '') + '] ' + blockText(b); }).join('\n'); }).join('\n\n');
@@ -189,7 +212,7 @@
           if (!fu.length) errors.push(n + (k + 1) + '단계 꼬리 질문 누락');
           var lv = S.levels && typeof S.levels === 'object' ? { beginner: str(S.levels.beginner), advanced: str(S.levels.advanced) } : null;
           if (!lv || !lv.beginner.trim() || !lv.advanced.trim()) warnings.push(n + (k + 1) + '단계 난이도별 질문(levels)이 없어 해당 난이도에서는 일반 질문을 보여 줍니다');
-          return { stage: k + 1, question: str(S.question), levels: lv || { beginner: '', advanced: '' }, followUps: fu,
+          return { stage: k + 1, question: str(S.question), answer: str(S.answer), levels: lv || { beginner: '', advanced: '' }, followUps: fu,
             hints: (Array.isArray(S.hints) ? S.hints : []).filter(function (x) { return x && str(x.text); }).slice(0, 3).map(function (x, j) { return { level: j + 1, text: x.text, reference: str(x.reference) }; }) };
         }),
         memory: (Array.isArray(a.memory) ? a.memory : []).filter(function (p) {
@@ -295,5 +318,5 @@
     return b;
   }
 
-  window.QBSConvert = { findRefs: findRefs, autoStarts: autoStarts, splitLessons: splitLessons, ruleBook: ruleBook, aiPrompt: aiPrompt, importAi: importAi, makeBook: makeBook, trPrompt: trPrompt, importTranslation: importTranslation, addPinyin: addPinyin, sampleBook: sampleBook, parseJson: parseJson };
+  window.QBSConvert = { PATTERNS: PATTERNS, findRefs: findRefs, autoStarts: autoStarts, splitLessons: splitLessons, ruleBook: ruleBook, aiPrompt: aiPrompt, importAi: importAi, makeBook: makeBook, trPrompt: trPrompt, importTranslation: importTranslation, addPinyin: addPinyin, sampleBook: sampleBook, parseJson: parseJson };
 })();
