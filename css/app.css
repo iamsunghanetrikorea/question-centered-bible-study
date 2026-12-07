@@ -10,6 +10,8 @@
 .tabs button{flex:1}
 .tabs button.more{flex:none}
 .step{counter-increment:step}
+.step.first{counter-increment:none;border-top:1px solid var(--line);margin-top:.6rem;padding-top:.7rem}
+.step.first>h2::before{content:none}
 .step>h2::before{content:counter(step) ". "}
 #root{counter-reset:step}
 .blk{border:1px solid var(--line);border-radius:.6rem;background:var(--card);padding:.5rem .7rem;margin:.4rem 0}
@@ -23,6 +25,8 @@
 .filebox{border:2px dashed var(--line);border-radius:.9rem;padding:1.2rem;text-align:center;background:var(--card)}
 .filebox input[type=file]{max-width:100%}
 .filebox p{font-size:.72rem;color:var(--sub);margin:.5rem 0 0}
+.filebox p.lead{font-size:.85rem;color:var(--ink)}
+.filebox p.fmt{font-size:.66rem;margin-top:.2rem}
 .filebox p strong{font-size:.9rem;color:var(--ink)}
 .tabs.inline{position:static;border-bottom:0;padding:.6rem 0 .2rem}
 @media (max-width:30rem){.filebox{padding:.9rem .5rem}}

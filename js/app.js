@@ -233,11 +233,11 @@
     var enc = select([['auto', '인코딩 자동 (UTF-8 우선)'], ['utf-8', 'UTF-8'], ['euc-kr', 'EUC-KR / CP949'], ['utf-16le', 'UTF-16 LE']], W.encoding);
     enc.addEventListener('change', function () { W.encoding = enc.value; });
     var fs = W.files, f = fs[0], isText = f && /\.(md|txt)$/i.test(f.name), total = fs.reduce(function (a, x) { return a + x.size; }, 0);
-    add(root, h('section', { class: 'step' }, h('h2', { text: '교재 등록' }),
-      h('div', { class: 'filebox' }, input, h('p', { text: '교재 파일을 첨부하세요. (지원 파일 양식: PDF · DOCX · HWPX · MD · TXT · JPG · PNG)' }),
+    add(root, h('section', { class: 'step first' }, h('h2', { text: '모바일용 성경 교재' }),
+      h('div', { class: 'filebox' }, input, h('p', { class: 'lead', text: '성경공부 교재 파일을 첨부하세요 (예: 목장모임지, 전도지, 성경공부교재 파일 등)' }), h('p', { class: 'fmt', text: '(지원 양식: PDF · DOCX · HWPX · MD · TXT · JPG · PNG)' }),
         f ? h('p', null, h('strong', { text: f.name + (fs.length > 1 ? ' 외 ' + (fs.length - 1) + '개' : '') }), h('span', { class: 'meta', text: '크기 ' + size(total) })) : null),
       tabsBar(function () { input.click(); }),
-      h('div', { class: 'meta', text: '목장모임지, 전도지, 성경공부교재 등을 파일로 입력하세요. 파일을 고르면 바로 분석합니다. 사진(JPG·PNG)은 글자 인식으로 읽으며 여러 장을 함께 고를 수 있습니다. 파일은 이 기기 안에서만 처리합니다.' }),
+      h('div', { class: 'meta', text: '파일을 고르면 바로 분석합니다. 사진(JPG·PNG)은 글자 인식으로 읽으며 여러 장을 함께 고를 수 있습니다. 파일은 이 기기 안에서만 처리합니다.' }),
       isText ? field('텍스트 인코딩', enc) : null,
       W.error ? h('div', { class: 'note', role: 'alert' }, W.error, f ? h('div', { class: 'row' }, btn('재시도', analyze)) : null) : null,
       h('div', { 'data-prog': '1' }, progressUi()),
