@@ -514,9 +514,8 @@ mark.miss{background:var(--warn-bg);color:var(--warn);border-radius:.2rem;paddin
     if (aiOn()) add(m, h('button', { type: 'button', class: 'chip ok', onclick: settingsDialog,
       text: (aiBusy ? 'AI 응답을 기다리는 중…' : aiOn() && aiStatus === 'error' ? '◐ AI 연결 설정됨 · 최근 요청 실패 — 응답이 없으면 준비된 질문으로 전환합니다' : aiOn() ? '● AI 연결됨 — 답변을 제출하면 실시간 꼬리 질문을 받습니다' : '○ AI 미연결 — 준비된 질문과 힌트만 제공합니다') + ' · 남은 꼬리 질문 ' + (note ? 0 : left) + '회' }));
     add(m, h('div', { class: 'row one' },
-      h('button', { type: 'button', class: 'primary', disabled: aiBusy || !!note || left === 0, text: '의견 답변', onclick: function () { submitAnswer(L, n); } })));
+      h('button', { type: 'button', class: 'primary', disabled: aiBusy || !!note || left === 0, text: '의견 나눔', onclick: function () { submitAnswer(L, n); } })));
     add(m, h('div', { class: 'row three' },
-      btn(T('hint') + ' (' + shown + '/' + hints.length + ')', function () { if (shown < hints.length) { state.hints[sid] = shown + 1; render(true); } else toast(hints.length ? '모든 힌트를 열었습니다.' : '이 질문에는 준비된 힌트가 없습니다.'); }),
       btn('🎤 ' + T('voice'), function () { var all = mainEl.querySelectorAll('textarea'), tg = all[all.length - 1] || ta; voiceAnswer(vbox, tg, function () { tg.dispatchEvent(new Event('input')); }); }),
       btn(T('passage'), function () { bibleDialog(); })));
     add(m, h('div', { class: 'row end' },
