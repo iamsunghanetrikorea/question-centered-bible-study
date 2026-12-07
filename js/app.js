@@ -72,7 +72,7 @@
   };
 
   /* ---------- 플레이어 템플릿 ---------- */
-  var assets = null, ASSET_V = '20261207c'; // 새 버전을 올릴 때 index.html의 ?v= 값과 함께 바꾼다(브라우저 캐시 방지)
+  var assets = null, ASSET_V = '20261207f'; // 새 버전을 올릴 때 index.html의 ?v= 값과 함께 바꾼다(브라우저 캐시 방지)
   function playerAssets() {
     if (!assets) assets = Promise.all(['player/player.css', 'player/player.js'].map(function (u) { return fetch(u + '?v=' + ASSET_V).then(function (r) { if (!r.ok) throw new Error(u); return r.text(); }); }))
       .then(function (a) { return { css: a[0], js: a[1] }; })
@@ -89,9 +89,11 @@
   function overlay(html, opts) {
     var url = URL.createObjectURL(new Blob([html], { type: 'text/html;charset=utf-8' }));
     var fr = h('iframe', { src: url, title: opts.title, allow: opts.preview ? null : 'microphone; web-share; clipboard-write', sandbox: opts.preview ? 'allow-scripts allow-modals' : null, class: opts.preview ? 'mobile' : '' });
+    function tool(m) { m.qbs = 'tool'; fr.contentWindow.postMessage(m, '*'); }
     var o = h('div', { class: 'overlay' }, h('div', { class: 'obar' },
       btn('✕ 닫기', function () { o.remove(); URL.revokeObjectURL(url); render(); }, 'primary'),
-      opts.preview ? [btn('모바일', function () { fr.className = 'mobile'; }), btn('전체 화면', function () { fr.className = ''; }), btn('다운로드', function () { download(opts.name, html); })] : null,
+      btn('번역', function () { tool({ cmd: 'translate' }); }), btn('A−', function () { tool({ cmd: 'font', delta: -1 }); }, '', '글자 작게'), btn('A+', function () { tool({ cmd: 'font', delta: 1 }); }, '', '글자 크게'),
+      opts.preview ? [btn('모바일', function () { fr.className = 'mobile'; }), btn('전체 화면', function () { fr.className = ''; })] : null,
       h('span', { class: 'sp', text: opts.preview ? '' : opts.title })), h('div', { class: 'fw' }, fr));
     document.body.appendChild(o);
   }
@@ -111,16 +113,20 @@
   function render() {
     var y = window.scrollY;
     root.textContent = '';
-    add(root, [h('header', { class: 'apphead' }, h('div', { class: 'brand' }, h('img', { src: 'img/logo.png', alt: '늘사랑교회', width: '600', height: '300' }), h('h1', { text: '늘사랑 - 모바일 성경학습' }), h('span', { class: 'bsp', 'aria-hidden': 'true' })), h('span', { class: 'meta', text: '기존 성경공부 교재를 4단계 질문 중심 자료로 바꾸고, 모바일 HTML로 학습·공유합니다.' }))]);
-    if (tab !== 'new' || W.result) add(root, tabsBar());
+    var open = more || tab !== 'new';
+    add(root, h('header', { class: 'apphead' }, h('div', { class: 'brand' }, h('img', { src: 'img/logo.png', alt: '늘사랑교회', width: '600', height: '300' }), h('h1', { text: '늘사랑 - 모바일 성경학습' }),
+      h('span', { class: 'acts' },
+        h('button', { type: 'button', class: 'ghost sym', 'aria-label': '새 교재 만들기', title: '새 교재 만들기', text: '＋', onclick: function () {
+          if (W.busy) return;
+          W = newWizard(); tab = 'new'; more = false; render(); window.scrollTo(0, 0);
+          var inp = root.querySelector('.filebox input[type=file]'); if (inp) inp.click();
+        } }),
+        h('button', { type: 'button', class: 'ghost sym moreb', 'aria-label': '내 교재 · 안내 ' + (open ? '숨기기' : '보기'), 'aria-expanded': open ? 'true' : 'false', text: open ? '✕' : '⋯', onclick: function () { more = !open; tab = 'new'; render(); } }))),
+      h('span', { class: 'meta', text: '기존 성경공부 교재를 4단계 질문 중심 자료로 바꾸고, 모바일 HTML로 학습·공유합니다.' })));
+    if (open) add(root, h('div', { class: 'tabs', role: 'tablist' }, [['lib', '내 교재'], ['help', '안내']].map(function (t) { return h('button', { type: 'button', role: 'tab', 'aria-selected': tab === t[0] ? 'true' : 'false', class: tab === t[0] ? 'on' : '', text: t[1], onclick: function () { tab = t[0]; render(); window.scrollTo(0, 0); } }); })));
     if (!idbOk) add(root, h('div', { class: 'note', text: '이 브라우저에서는 저장소(IndexedDB)를 사용할 수 없습니다. 교재는 이 화면을 닫으면 사라지니 HTML로 내려받아 보관하세요.' }));
     ({ lib: viewLib, new: viewNew, help: viewHelp })[tab]();
     window.scrollTo(0, y);
-  }
-  /* 탭 줄: 새 교재 만들기 화면에서는 파일 선택 박스 아래에 두고(onNew = 파일 선택 열기), 다른 화면에서는 맨 위에 둔다 */
-  function tabsBar(onNew) {
-    return h('div', { class: 'tabs' + (onNew ? ' inline' : ''), role: 'tablist' }, [['new', '새 교재 만들기'], ['lib', '내 교재'], ['help', '안내']].filter(function (t) { return t[0] === 'new' || more || tab !== 'new'; }).map(function (t) { return h('button', { type: 'button', role: 'tab', 'aria-selected': tab === t[0] ? 'true' : 'false', class: tab === t[0] ? 'on' : '', text: t[1], onclick: function () { if (onNew && t[0] === 'new') return onNew(); tab = t[0]; render(); window.scrollTo(0, 0); } }); }),
-      h('button', { type: 'button', class: 'ghost more', 'aria-label': '내 교재 · 안내 메뉴 ' + (more || tab !== 'new' ? '숨기기' : '보기'), 'aria-expanded': more || tab !== 'new' ? 'true' : 'false', text: more || tab !== 'new' ? '✕' : '⋯', onclick: function () { more = !(more || tab !== 'new'); tab = 'new'; render(); } }));
   }
 
   /* ---------- 내 교재 ---------- */
@@ -236,12 +242,11 @@
     add(root, h('section', { class: 'step first' }, h('h2', { text: '모바일용 성경 교재' }),
       h('div', { class: 'filebox' }, input, h('p', { class: 'lead', text: '성경공부 교재 파일을 첨부하세요 (예: 목장모임지, 전도지, 성경공부교재 파일 등)' }), h('p', { class: 'fmt', text: '(지원 양식: PDF · DOCX · HWPX · MD · TXT · JPG · PNG)' }),
         f ? h('p', null, h('strong', { text: f.name + (fs.length > 1 ? ' 외 ' + (fs.length - 1) + '개' : '') }), h('span', { class: 'meta', text: '크기 ' + size(total) })) : null),
-      tabsBar(function () { input.click(); }),
       h('div', { class: 'meta', text: '파일을 고르면 바로 분석합니다. 사진(JPG·PNG)은 글자 인식으로 읽으며 여러 장을 함께 고를 수 있습니다. 파일은 이 기기 안에서만 처리합니다.' }),
       isText ? field('텍스트 인코딩', enc) : null,
       W.error ? h('div', { class: 'note', role: 'alert' }, W.error, f ? h('div', { class: 'row' }, btn('재시도', analyze)) : null) : null,
       h('div', { 'data-prog': '1' }, progressUi()),
-      f && !W.busy && W.doc ? h('div', { class: 'row' }, btn('다시 분석', analyze)) : null));
+      null));
   }
   function analyze() {
     if (!W.files.length || W.busy) return;
@@ -338,6 +343,7 @@
     var box = h('div', { 'data-expect': '1' }); drawExpect(box);
     add(sec, [h('h3', { text: '예상 결과' }), box,
       h('div', { class: 'meta', text: '확인했으면 아래 버튼을 누르세요. 위 내용 그대로 교재가 만들어집니다.' }),
+      W.files.length ? h('div', { class: 'row' }, btn('다시 분석', analyze)) : null,
       h('div', { class: 'row pick' }, btn('최종 만들기', function () { if (need()) return; finish(C.ruleBook(meta(), chosen(), W.doc.warnings)); }, 'primary'))]);
   }
   /* 파일 공유(외부공유): 기기의 공유 메뉴로 HTML 파일을 넘긴다 */
@@ -356,17 +362,12 @@
     function make(fn) { buildVariant(b, variant.value).then(function (html) { fn(html, P.fileName(b, variant.value)); }, fail); }
     variant.addEventListener('change', nm); nm();
     add(root, h('section', { class: 'card result' }, h('h2', { text: '✓ 변환 완료' }),
-      h('p', null, '📄 ', name), h('span', { class: 'meta', text: b.lessons.length + '개 과 · ' + (KIND[b.draftKind] || '') + ' · "내 교재"에 저장됨' }),
-      field('HTML 파일 종류', variant),
+      h('p', null, '📄 ', name),
+      field('학습자료 양식 (학습자용/인도자용 선택)', variant),
       h('div', { class: 'row' },
         btn('미리보기', function () { make(function (html, n) { overlay(html, { preview: true, title: n, name: n }); }); }, 'primary'),
-        btn('외부공유', function () { shareFile(b, variant.value, function (t) { status.textContent = t; }); }, 'primary'),
-        btn('HTML 저장', function () { make(function (html, n) { download(n, html); }); }),
-        btn('취소', function () {
-          if (!window.confirm('이 변환 결과를 삭제하고 변환 화면으로 돌아갈까요?')) return;
-          store.del('books', b.id).then(function () { W.result = null; return refresh(); }).then(function () { toast('변환을 취소했습니다. 설정을 바꿔 다시 변환할 수 있습니다.'); });
-        })), status,
-      h('div', { class: 'row' }, btn('질문 다듬기 (편집)', function () { editor(b); }), btn('다른 교재 만들기', function () { W = newWizard(); render(); window.scrollTo(0, 0); }))));
+        btn('질문 다듬기 (편집)', function () { editor(b); }),
+        btn('외부공유', function () { shareFile(b, variant.value, function (t) { status.textContent = t; }); }, 'primary')), status));
   }
 
   /* ---------- 안내 ---------- */

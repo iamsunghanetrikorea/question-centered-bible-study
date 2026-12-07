@@ -246,7 +246,7 @@ mark.miss{background:var(--warn-bg);color:var(--warn);border-radius:.2rem;paddin
     a1: ['나의 생각', 'My thoughts', '我的想法', '私の考え'], a2: ['발견한 구절', 'Verses I found', '我发现的经文', '見つけた聖句'],
     a3: ['생각의 변화', 'How my thinking changed', '想法的变化', '考えの変化'], a4: ['나의 한 문장', 'My one sentence', '我的一句话', '私の一文'],
     guide: ['학습 안내', 'Study guide', '学习指引', '学習案内'], reading: ['읽을 말씀', 'Scripture', '阅读经文', '読むみことば'],
-    insight: ['나의 깨달음', 'My insight', '我的领悟', '私の気づき'], action: ['이번 주 실천', 'This week\'s practice', '本周实践', '今週の実践'],
+    insight: ['나눔 요약', 'Sharing summary', '分享摘要', '分かち合いの要約'], action: ['이번 주 실천', 'This week\'s practice', '本周实践', '今週の実践'],
     what: ['무엇을', 'What', '做什么', '何を'], when: ['언제', 'When', '何时', 'いつ'], how: ['어떻게', 'How', '怎样做', 'どのように'],
     check: ['점검 방법', 'How I will check', '检查方法', '確認方法'], prayer: ['기도 제목', 'Prayer requests', '祷告事项', '祈りの課題'],
     checked: ['실천을 점검했습니다', 'I reviewed my practice', '已检查实践', '実践を確認しました'],
@@ -462,8 +462,6 @@ mark.miss{background:var(--warn-bg);color:var(--warn);border-radius:.2rem;paddin
     add(m, [tnode('title', book.title, 'h1'),
     h('span', { class: 'meta', text: variantLabel() + ' · ' + (book.version ? '성경 번역본: ' + book.version : T('verUnknown')) + (book.audience ? ' · ' + book.audience : '') + (book.minutes ? ' · ' + book.minutes + '분' : '') }),
     draftNote(),
-    h('div', { class: 'row' }, btn(T('start'), function () { go(0, 0); }, 'primary'),
-      state.started ? btn(T('cont') + ' (' + (state.lesson + 1) + T('lesson') + ')', function () { state.tab = 'learn'; render(); }) : null),
     recommendCard()]);
     tocList(m);
   };
@@ -597,10 +595,8 @@ mark.miss{background:var(--warn-bg);color:var(--warn);border-radius:.2rem;paddin
     add(m, h('h2', { text: T('reflect') + ' · ' + T('action') }));
     add(m, summaryTools(L, function () { render(true); }));
     add(m, field(T('insight'), r.insight, function (v) { r.insight = v; sv(); }, true));
-    add(m, h('div', { class: 'card' }, h('h3', { text: T('action') }),
-      field(T('what'), r.action.what, function (v) { r.action.what = v; sv(); }), field(T('when'), r.action.when, function (v) { r.action.when = v; sv(); }),
-      field(T('how'), r.action.how, function (v) { r.action.how = v; sv(); }), field(T('check'), r.action.check, function (v) { r.action.check = v; sv(); }),
-      h('label', { class: 'chk' }, h('input', { type: 'checkbox', checked: r.checked, onchange: function (e) { r.checked = e.target.checked; sv(); } }), T('checked'))));
+    var act = h('textarea', { id: 'act', value: r.action.what || '', placeholder: '예: 이번주 적용할 삶 나누기', oninput: function () { r.action.what = act.value; sv(); } });
+    add(m, [h('label', { for: 'act', text: T('action') }), act]);
     add(m, field(T('prayer'), r.prayer, function (v) { r.prayer = v; sv(); }, true));
     add(m, memoCard(L));
     add(m, h('span', { class: 'meta', text: '개인 기록은 이 기기에만 저장되며 공유 파일에는 기본적으로 포함되지 않습니다. 나눔과 실천은 자발적으로 선택하세요.' }));
@@ -623,7 +619,7 @@ mark.miss{background:var(--warn-bg);color:var(--warn);border-radius:.2rem;paddin
     var dl = h('dl');
     L.stages.forEach(function (S, n) { add(dl, [h('dt', { text: (n + 1) + T('stage') + ' · ' + stageQ(L, n).text }), h('dd', { class: 'pre', text: fullAnswer(L, n, r) })]); });
     add(dl, [h('dt', { text: T('insight') }), h('dd', { class: 'pre', text: r.insight || '—' }),
-    h('dt', { text: T('action') }), h('dd', { class: 'pre', text: [T('what') + ': ' + (r.action.what || '—'), T('when') + ': ' + (r.action.when || '—'), T('how') + ': ' + (r.action.how || '—'), T('check') + ': ' + (r.action.check || '—')].join('\n') }),
+    h('dt', { text: T('action') }), h('dd', { class: 'pre', text: r.action.what || '—' }),
     h('dt', { text: T('prayer') }), h('dd', { class: 'pre', text: r.prayer || '—' })]);
     return dl;
   }
@@ -746,8 +742,7 @@ mark.miss{background:var(--warn-bg);color:var(--warn);border-radius:.2rem;paddin
     var text = idx < 0 ? '모든 과를 마쳤습니다. 즐겨찾기한 기록을 다시 읽거나 핵심 성구를 암송해 보세요.' : '추천: ' + (idx + 1) + T('lesson') + ' · ' + book.lessons[idx].title + ' — ' + why;
     return h('div', { class: 'card' }, h('strong', { text: text }),
       h('span', { class: 'meta', text: '난이도 ' + LEVELS[state.level] + ' · 학습 시간 ' + state.minutes + '분(꼬리 질문 최대 ' + maxTurns() + '회)' + (aiOn() ? ' · AI 연결됨' : '') + '. 추천은 완료한 과의 순서만 사용하며 답변 내용은 보지 않습니다. 목차에서 다른 과를 골라도 됩니다.' }),
-      h('div', { class: 'row' }, idx >= 0 ? btn('추천 과 ' + (records[book.lessons[idx].id] && records[book.lessons[idx].id].updatedAt ? T('cont') : T('start')), function () { go(idx, state.lesson === idx ? Math.min(state.stage, 4) : 0); }, 'primary') : null,
-        btn('난이도 · 시간 · AI 설정', settingsDialog)));
+      h('div', { class: 'row' }, idx >= 0 ? btn('성경공부 시작', function () { go(idx, state.lesson === idx ? Math.min(state.stage, 4) : 0); }, 'primary') : null));
   }
   /* 암송: 본문 보기 → 빈칸 → 전체 암송 → 원문 대조. 교재에 실린(허가된) 본문만 사용 */
   function memItems(L) {
@@ -760,7 +755,7 @@ mark.miss{background:var(--warn-bg);color:var(--warn);border-radius:.2rem;paddin
       items.length ? items.map(function (it, i) {
         var mm = (r.memo || {})[it.key];
         return h('div', { class: 'row' }, h('span', { style: 'flex:1;align-self:center', text: (it.ref || '본문 ' + (i + 1)) + (mm ? ' · 최근 대조 ' + mm.hit + '/' + mm.total + ' 어절' : '') }), btn('암송 시작', function () { memorize(L, i, 0, ''); }));
-      }) : h('span', { class: 'meta', text: '이 과에는 암송할 본문이 내장되어 있지 않습니다. 허가된(교재에 실린) 본문만 사용합니다.' }));
+      }) : (L.references || []).length ? h('div', { class: 'refs' }, L.references.map(function (x) { return btn('📖 ' + x, function () { bibleDialog(x); }); })) : h('span', { class: 'meta', text: '장절 미확인' }));
   }
   function lcsMarks(a, b) {
     var n = a.length, m = b.length, dp = [], i, j, hit = [];
@@ -836,7 +831,6 @@ mark.miss{background:var(--warn-bg);color:var(--warn);border-radius:.2rem;paddin
         suggest[L.id] = out; rerender();
       }).catch(function (e) { st.textContent = 'AI 요약 제안을 받지 못했습니다 (' + e.message + '). 직접 정리해 주세요 — 내 기록은 그대로 있습니다.'; });
     })), st);
-    else add(box, h('span', { class: 'meta', text: 'AI 미연결: 요약 제안 없이 내 답변을 보며 직접 정리합니다.' }));
     return box;
   }
 
@@ -932,7 +926,7 @@ mark.miss{background:var(--warn-bg);color:var(--warn);border-radius:.2rem;paddin
       var r = records[L.id]; if (!r) return;
       out += '<h2>' + e((book.lessons.indexOf(L) + 1) + '과 · ' + L.title) + '</h2><p>' + e((L.references || []).join(', ')) + '</p><dl>';
       L.stages.forEach(function (S, n) { out += '<dt>' + e((n + 1) + '단계 · ' + stageQ(L, n).text) + '</dt><dd>' + e(fullAnswer(L, n, r)) + '</dd>'; });
-      out += '<dt>나의 깨달음</dt><dd>' + e(r.insight || '—') + '</dd><dt>이번 주 실천</dt><dd>' + e('무엇을: ' + r.action.what + '\n언제: ' + r.action.when + '\n어떻게: ' + r.action.how + '\n점검 방법: ' + r.action.check + '\n점검 완료: ' + (r.checked ? '예' : '아니오')) + '</dd><dt>기도 제목</dt><dd>' + e(r.prayer || '—') + '</dd></dl>';
+      out += '<dt>나눔 요약</dt><dd>' + e(r.insight || '—') + '</dd><dt>이번 주 실천</dt><dd>' + e(r.action.what || '—') + '</dd><dt>기도 제목</dt><dd>' + e(r.prayer || '—') + '</dd></dl>';
       if (r.done && L.closing && L.closing.summary) out += '<h3>마무리 해설 (교재 제공)</h3><p style="white-space:pre-wrap">' + e(L.closing.summary) + '</p>';
     });
     var name = (book.title || '교재') + '_학습기록.html', html = out + '</body></html>', f;
@@ -1072,10 +1066,13 @@ mark.miss{background:var(--warn-bg);color:var(--warn);border-radius:.2rem;paddin
     }).then(function () { toast(LANGS[lang] + ' 번역 완료 (자동 번역 · 참고용)'); }, function () { trBusy = false; render(true); toast('번역하지 못했습니다. 인터넷 연결을 확인한 뒤 다시 눌러 주세요.'); });
   }
   function trDialog() {
-    var body = h('div'), src = srcLang();
-    add(body, h('div', { class: 'row' }, Object.keys(LANGS).map(function (l) {
-      return btn(LANGS[l] + (l === src ? ' · 원문' : ''), function () { translateTo(l); }, (state.view === 'orig' ? l === src : l === state.tlang) ? 'on' : '');
-    })));
+    var body = h('div');
+    var src = h('select', { id: 'trs' }, h('option', { value: 'auto', text: T('auto') + ' (' + (LANGS[book.lang || 'ko'] || book.lang) + ')' }), Object.keys(LANGS).map(function (l) { return h('option', { value: l, text: LANGS[l] }); }));
+    var tgt = h('select', { id: 'trt' }, Object.keys(LANGS).map(function (l) { return h('option', { value: l, text: LANGS[l] }); }));
+    src.value = state.slang; tgt.value = state.tlang;
+    add(body, [h('label', { for: 'trs', text: T('srcLang') }), src, h('label', { for: 'trt', text: T('tgtLang') }), tgt,
+      h('div', { class: 'row' }, btn(T('doTr'), function () { state.slang = src.value; translateTo(tgt.value); }, 'primary'),
+        state.view !== 'orig' ? btn(T('orig'), function () { state.view = 'orig'; closeModal(); render(true); }) : null)]);
     if (state.view !== 'orig') add(body, h('div', { class: 'row', role: 'group', 'aria-label': 'view' }, ['trans', 'both'].map(function (v) { return btn(T(v), function () { state.view = v; closeModal(); render(true); }, state.view === v ? 'on' : ''); })));
     modal(T('translate'), body);
   }
@@ -1160,13 +1157,17 @@ mark.miss{background:var(--warn-bg);color:var(--warn);border-radius:.2rem;paddin
       btn(T('learner'), function () { state.mode = 'learner'; closeModal(); render(); }, state.mode === 'learner' ? 'on' : ''),
       btn(T('leader'), function () { if (state.mode !== 'leader' && !window.confirm('인도자용 해설과 예상 답변이 표시됩니다. 학습자라면 학습을 마친 뒤 보는 것을 권합니다. 전환할까요?')) return; state.mode = 'leader'; closeModal(); render(); }, state.mode === 'leader' ? 'on' : ''))]);
     add(body, [h('div', { class: 'row' }, btn(T('preview'), function () { closeModal(); printView(); }), btn(T('save'), function () { saveHtml(book.variant || (canLeader ? 'integrated' : 'learner'), false); }),
-      btn(T('records'), function () { state.tab = 'records'; closeModal(); render(); }), btn('학습 설정 · AI 연결', settingsDialog)),
+      btn(T('records'), function () { state.tab = 'records'; closeModal(); render(); })),
     h('div', { class: 'row' }, btn(T('listen'), listenDialog), btn(T('pron'), pronDialog), btn(T('share'), shareDialog)),
     h('div', { class: 'meta', text: variantLabel() + ' · 원본: ' + (book.sourceName || '미확인') + ' · ' + (storageOk ? '기록은 이 기기의 브라우저에 저장됩니다.' : T('storeFail')) })]);
     modal(T('menu'), body);
   }
 
   window.addEventListener('online', function () { render(true); }); window.addEventListener('offline', function () { render(true); });
+  window.addEventListener('message', function (e) {
+    var d = e.data; if (e.source !== window.parent || !d || d.qbs !== 'tool') return;
+    if (d.cmd === 'font') setFont(state.font + (d.delta > 0 ? 2 : -2)); else if (d.cmd === 'translate') trDialog();
+  });
   shell(); render();
 })();
 </script>
