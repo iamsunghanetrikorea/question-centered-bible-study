@@ -49,3 +49,6 @@ button.big{width:100%;font-size:1.1rem;min-height:3.4rem}
 .expect .ea{margin:.2rem 0 0;padding:.4rem .6rem;background:var(--soft);border-radius:.5rem;font-size:.9rem;white-space:pre-wrap}
 .result{border:2px solid var(--acc)}
 .result p{font-size:1.05rem;margin:.4rem 0 .1rem}
+.row.three{flex-wrap:nowrap;gap:.4rem}
+.row.three button{flex:1;min-width:0;padding-left:.3rem;padding-right:.3rem;white-space:nowrap}
+.apphead .acts .home{font-size:1.15rem}

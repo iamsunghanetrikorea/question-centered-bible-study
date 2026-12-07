@@ -72,7 +72,7 @@
   };
 
   /* ---------- 플레이어 템플릿 ---------- */
-  var assets = null, ASSET_V = '20261207g'; // 새 버전을 올릴 때 index.html의 ?v= 값과 함께 바꾼다(브라우저 캐시 방지)
+  var assets = null, ASSET_V = '20261207h'; // 새 버전을 올릴 때 index.html의 ?v= 값과 함께 바꾼다(브라우저 캐시 방지)
   function playerAssets() {
     if (!assets) assets = Promise.all(['player/player.css', 'player/player.js'].map(function (u) { return fetch(u + '?v=' + ASSET_V).then(function (r) { if (!r.ok) throw new Error(u); return r.text(); }); }))
       .then(function (a) { return { css: a[0], js: a[1] }; })
@@ -116,12 +116,11 @@
     var open = more || tab !== 'new';
     add(root, h('header', { class: 'apphead' }, h('div', { class: 'brand' }, h('img', { src: 'img/logo.png', alt: '늘사랑교회', width: '600', height: '300' }), h('h1', { text: '늘사랑 - 모바일 성경학습' }),
       h('span', { class: 'acts' },
-        h('button', { type: 'button', class: 'ghost sym', 'aria-label': '새 교재 만들기', title: '새 교재 만들기', text: '＋', onclick: function () {
+        h('button', { type: 'button', class: 'ghost sym home', 'aria-label': '홈 (처음 화면)', title: '홈 (처음 화면)', text: '🏠', onclick: function () {
           if (W.busy) return;
-          if (W.result && !window.confirm('새 교재를 시작할까요? 방금 만든 교재는 저장되어 있습니다.')) return;
-          if (!W.result && W.doc && !window.confirm('새 교재를 시작할까요? 지금 작업 중인 내용은 사라집니다.')) return;
+          if (W.result && !window.confirm('처음 화면으로 돌아갈까요? 방금 만든 교재는 저장되어 있습니다.')) return;
+          if (!W.result && W.doc && !window.confirm('처음 화면으로 돌아갈까요? 지금 작업 중인 내용은 사라집니다.')) return;
           W = newWizard(); tab = 'new'; more = false; render(); window.scrollTo(0, 0);
-          var inp = root.querySelector('.filebox input[type=file]'); if (inp) inp.click();
         } }),
         h('button', { type: 'button', class: 'ghost sym moreb', 'aria-label': '내 교재 · 안내 ' + (open ? '숨기기' : '보기'), 'aria-expanded': open ? 'true' : 'false', text: open ? '✕' : '⋯', onclick: function () { more = !open; tab = 'new'; render(); } }))),
       h('span', { class: 'meta', text: '기존 성경공부 교재를 4단계 질문 중심 자료로 바꾸고, 모바일 HTML로 학습·공유합니다.' })));
@@ -366,9 +365,9 @@
     add(root, h('section', { class: 'card result' }, h('h2', { text: '✓ 변환 완료' }),
       h('p', null, '📄 ', name),
       field('학습자료 양식 (학습자용/인도자용 선택)', variant),
-      h('div', { class: 'row' },
+      h('div', { class: 'row three' },
         btn('미리보기', function () { make(function (html, n) { overlay(html, { preview: true, title: n, name: n }); }); }, 'primary'),
-        btn('질문 다듬기 (편집)', function () { editor(b); }),
+        btn('수정보완', function () { editor(b); }),
         btn('외부공유', function () { shareFile(b, variant.value, function (t) { status.textContent = t; }); }, 'primary')), status));
   }
 
@@ -377,7 +376,7 @@
     add(root, [h('div', { class: 'card' }, h('h2', { text: '사용 순서' }), h('ol', null, ['새 교재 만들기에서 파일(문서 또는 사진)을 고르면 바로 분석합니다.', '학습 설정에서 대상을 고르면 그에 맞는 질문 형태가 정해집니다.', '"질문중심교재 변환"을 눌러 예상 결과를 확인하고 "최종 만들기"를 누릅니다.', '완성된 HTML을 미리보기·외부공유·저장하거나, 내 교재에서 학습합니다.'].map(function (t) { return h('li', { text: t }); }))),
     h('div', { class: 'card' }, h('h2', { text: '알아 둘 점' }), h('ul', null, [
       '문서 분석은 브라우저 안에서 이루어지며 문서를 외부로 보내지 않습니다.',
-      '교재는 AI 분석이 아닌 규칙 기반 초안으로 만들어집니다. "질문 다듬기 (편집)"에서 본문에 맞게 고칠 수 있습니다.',
+      '교재는 AI 분석이 아닌 규칙 기반 초안으로 만들어집니다. "수정보완"에서 본문에 맞게 고칠 수 있습니다.',
       '사진(JPG·PNG)과 스캔 문서는 글자 인식(OCR)으로 읽으므로 틀린 글자가 있을 수 있습니다.',
       '구형 HWP(바이너리), 암호화·DRM 문서는 지원하지 않습니다. HWPX로 저장해 등록하세요.',
       'PDF의 다단·표, DOCX의 텍스트 상자·각주, 그림 속 글자는 누락될 수 있어 원본 대조가 필요합니다. OCR 결과는 확정된 성경 본문이 아닙니다.',
