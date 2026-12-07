@@ -356,7 +356,7 @@ mark.miss{background:var(--warn-bg);color:var(--warn);border-radius:.2rem;paddin
       d.className += ' has-ruby'; pronShown = true;
       parseAnnot(rd.annot).forEach(function (s) { d.appendChild(s[1] ? h('ruby', null, s[0], h('rt', { text: s[1] })) : document.createTextNode(s[0])); });
     } else d.textContent = text;
-    if (state.pron && ja && rd && rd.romanization && state.jaMode !== 'furi') { d.appendChild(h('span', { class: 'romaji', lang: 'ja-Latn', text: rd.romanization })); pronShown = true; }
+    if (state.pron && ja && rd && rd.romanization && (state.jaMode !== 'furi' || !annotValid(rd.annot, text))) { d.appendChild(h('span', { class: 'romaji', lang: 'ja-Latn', text: rd.romanization })); pronShown = true; }
     return d;
   }
   function tnode(key, orig, cls) {
@@ -1026,16 +1026,91 @@ mark.miss{background:var(--warn-bg);color:var(--warn);border-radius:.2rem;paddin
   function withPinyin(lang) {
     var t = getT(lang);
     if (!/^zh/.test(lang) || !t) return Promise.resolve();
-    var keys = Object.keys(t.blocks).filter(function (k) { return !(t.readings[k] && annotValid(t.readings[k].annot, t.blocks[k])) && !/[\[\]|]/.test(t.blocks[k]); });
+    var keys = Object.keys(t.blocks).filter(function (k) { return !(t.readings[k] && annotValid(t.readings[k].annot, t.blocks[k])); });
     if (!keys.length) return Promise.resolve();
     return pinyinLib().then(function (lib) {
       var cur = trStore(lang);
       keys.forEach(function (k) {
-        var text = t.blocks[k], annot = lib.pinyin(text, { type: 'all' }).map(function (c) { return c.isZh ? '[' + c.origin + '|' + c.pinyin + ']' : c.origin; }).join('');
+        /* 병음 표기에 쓰는 기호([ ] |)가 본문에 있으면 전각 문자로 바꿔 설명 문장에도 병음이 붙게 한다 */
+        var text = t.blocks[k].replace(/\[/g, '［').replace(/\]/g, '］').replace(/\|/g, '｜'), annot = lib.pinyin(text, { type: 'all' }).map(function (c) { return c.isZh ? '[' + c.origin + '|' + c.pinyin + ']' : c.origin; }).join('');
         if (annotValid(annot, text)) { cur.blocks[k] = text; cur.readings[k] = { annot: annot, romanization: '', reviewStatus: 'auto' }; }
       });
       save(trKey(lang), cur); delete tcache[lang];
     }).catch(function () { toast('병음을 불러오지 못했습니다. 인터넷 연결을 확인해 주세요.'); });
+  }
+  /* 일본어: 번역문의 발음(로마자)을 받아 문장 아래에 붙인다 */
+  function gtxRm(lines) {
+    return fetch('https://translate.googleapis.com/translate_a/single?client=gtx&dt=t&dt=rm&sl=ja&tl=en', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' }, body: 'q=' + encodeURIComponent(lines.join('\n')) })
+      .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+      .then(function (d) {
+        var rm = ''; (d[0] || []).forEach(function (s) { if (s && typeof s[3] === 'string') rm += s[3]; });
+        var out = rm.split('\n').map(function (s) { return s.trim(); });
+        if (out.length === lines.length) return out;
+        if (lines.length === 1) return [out.join(' ')];
+        return lines.reduce(function (p, l) { return p.then(function (acc) { return gtxRm([l]).then(function (x) { return acc.concat(x); }); }); }, Promise.resolve([]));
+      });
+  }
+  function withRomaji(lang) {
+    var t = getT(lang);
+    if (lang !== 'ja' || !t) return Promise.resolve();
+    var keys = Object.keys(t.blocks).filter(function (k) { var r = t.readings[k]; return !(r && (r.romanization || annotValid(r.annot, t.blocks[k]))); });
+    if (!keys.length) return Promise.resolve();
+    var lines = [], map = [];
+    keys.forEach(function (k) { t.blocks[k].split('\n').forEach(function (l) { if (l.trim()) { map.push(k); lines.push(l.trim()); } }); });
+    var chunks = [], cur = [], n = 0;
+    lines.forEach(function (l, i) { if (n + l.length > 600 && cur.length) { chunks.push(cur); cur = []; n = 0; } cur.push(i); n += l.length; });
+    if (cur.length) chunks.push(cur);
+    var out = {};
+    return chunks.reduce(function (p, c) {
+      return p.then(function () { return gtxRm(c.map(function (i) { return lines[i]; })); }).then(function (rm) { c.forEach(function (i, j) { var k = map[i]; if (rm[j]) out[k] = (out[k] ? out[k] + ' ' : '') + rm[j]; }); });
+    }, Promise.resolve()).then(function () {
+      var st = trStore(lang);
+      Object.keys(out).forEach(function (k) { st.blocks[k] = t.blocks[k]; st.readings[k] = { annot: '', romanization: out[k], reviewStatus: 'auto' }; });
+      save(trKey(lang), st); delete tcache[lang];
+    }).catch(function () { toast('일본어 발음을 불러오지 못했습니다. 인터넷 연결을 확인해 주세요.'); });
+  }
+  /* 일본어 후리가나: 형태소 사전(kuromoji)으로 한자 읽기를 구해 한자 위에 붙인다. 사전은 처음 한 번만 내려받는다. */
+  var kuP = null;
+  function kuromojiLib() {
+    if (!kuP) kuP = new Promise(function (res, rej) {
+      var base = 'https://cdn.jsdelivr.net/npm/kuromoji@0.1.2/';
+      var s = document.createElement('script'); s.src = base + 'build/kuromoji.js'; s.crossOrigin = 'anonymous';
+      s.onload = function () { try { window.kuromoji.builder({ dicPath: base + 'dict/' }).build(function (e, tk) { if (e) { kuP = null; rej(e); } else res(tk); }); } catch (e) { kuP = null; rej(e); } };
+      s.onerror = function () { kuP = null; rej(new Error('kuromoji')); }; document.head.appendChild(s);
+    });
+    return kuP;
+  }
+  var KANJI = /[\u3400-\u9fff\uf900-\ufaff々〆]/;
+  function hira(s) { return s.replace(/[\u30a1-\u30f6]/g, function (c) { return String.fromCharCode(c.charCodeAt(0) - 0x60); }); }
+  function furiToken(surface, reading) {
+    if (!reading || reading === '*' || !KANJI.test(surface)) return surface;
+    var r = hira(reading), parts = [], re = '', i = 0, m;
+    while (i < surface.length) {
+      var kana = /[\u3041-\u3096\u30a1-\u30fa\u30fc]/.test(surface[i]), j = i;
+      while (j < surface.length && /[\u3041-\u3096\u30a1-\u30fa\u30fc]/.test(surface[j]) === kana) j++;
+      var seg = surface.slice(i, j); parts.push([seg, kana]);
+      re += kana ? '(' + hira(seg).replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ')' : '(.+)';
+      i = j;
+    }
+    try { m = new RegExp('^' + re + '$').exec(r); } catch (e) { m = null; }
+    if (!m) return '[' + surface + '|' + r + ']';
+    return parts.map(function (x, n) { return x[1] ? x[0] : '[' + x[0] + '|' + m[n + 1] + ']'; }).join('');
+  }
+  function withFurigana(lang) {
+    var t = getT(lang);
+    if (lang !== 'ja' || !t) return Promise.resolve();
+    var keys = Object.keys(t.blocks).filter(function (k) { return !(t.readings[k] && annotValid(t.readings[k].annot, t.blocks[k])) && KANJI.test(t.blocks[k]); });
+    if (!keys.length) return Promise.resolve();
+    if (!kuP) toast('후리가나 사전을 내려받는 중… (처음 한 번, 약 18MB)');
+    return kuromojiLib().then(function (tk) {
+      var cur = trStore(lang);
+      keys.forEach(function (k) {
+        var text = t.blocks[k].replace(/\[/g, '［').replace(/\]/g, '］').replace(/\|/g, '｜');
+        var annot = text.split('\n').map(function (ln) { return tk.tokenize(ln).map(function (x) { return furiToken(x.surface_form, x.reading); }).join(''); }).join('\n');
+        if (annotValid(annot, text)) { cur.blocks[k] = text; cur.readings[k] = { annot: annot, romanization: (t.readings[k] || {}).romanization || '', reviewStatus: 'auto' }; }
+      });
+      save(trKey(lang), cur); delete tcache[lang];
+    }).catch(function () { return withRomaji(lang); });   /* 사전을 못 받으면 로마자 발음으로 대신한다 */
   }
   function translateTo(lang) {
     if (trBusy) return;
@@ -1043,7 +1118,7 @@ mark.miss{background:var(--warn-bg);color:var(--warn);border-radius:.2rem;paddin
     if (lang === srcLang()) { state.view = 'orig'; render(true); return; }
     var src = collectBlocks(book, { leader: canLeader, lessonIndex: state.lesson }); if (book.title) src.title = book.title;
     var have = getT(lang) || { blocks: {} }, keys = Object.keys(src).filter(function (k) { return !have.blocks[k]; });
-    function show() { state.tlang = lang; state.pron = true; if (state.view === 'orig') state.view = 'both'; return withPinyin(lang).then(function () { trBusy = false; render(true); }); }
+    function show() { state.tlang = lang; state.pron = true; if (state.view === 'orig') state.view = 'both'; return withPinyin(lang).then(function () { return withFurigana(lang); }).then(function () { trBusy = false; render(true); }); }
     if (!keys.length) { trBusy = true; show(); return; }
     if (!state.trOk) {
       if (!window.confirm('교재 본문을 온라인 자동 번역(Google 번역)으로 보내 번역합니다. 내가 쓴 답변과 기도 제목은 보내지 않습니다. 계속할까요?')) return;
