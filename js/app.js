@@ -72,7 +72,7 @@
   };
 
   /* ---------- 플레이어 템플릿 ---------- */
-  var assets = null, ASSET_V = '20261207f'; // 새 버전을 올릴 때 index.html의 ?v= 값과 함께 바꾼다(브라우저 캐시 방지)
+  var assets = null, ASSET_V = '20261207g'; // 새 버전을 올릴 때 index.html의 ?v= 값과 함께 바꾼다(브라우저 캐시 방지)
   function playerAssets() {
     if (!assets) assets = Promise.all(['player/player.css', 'player/player.js'].map(function (u) { return fetch(u + '?v=' + ASSET_V).then(function (r) { if (!r.ok) throw new Error(u); return r.text(); }); }))
       .then(function (a) { return { css: a[0], js: a[1] }; })
@@ -118,6 +118,8 @@
       h('span', { class: 'acts' },
         h('button', { type: 'button', class: 'ghost sym', 'aria-label': '새 교재 만들기', title: '새 교재 만들기', text: '＋', onclick: function () {
           if (W.busy) return;
+          if (W.result && !window.confirm('새 교재를 시작할까요? 방금 만든 교재는 저장되어 있습니다.')) return;
+          if (!W.result && W.doc && !window.confirm('새 교재를 시작할까요? 지금 작업 중인 내용은 사라집니다.')) return;
           W = newWizard(); tab = 'new'; more = false; render(); window.scrollTo(0, 0);
           var inp = root.querySelector('.filebox input[type=file]'); if (inp) inp.click();
         } }),
