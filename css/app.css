@@ -1,8 +1,14 @@
 #root{max-width:46rem;margin:0 auto;padding:0 .9rem 4rem}
 .apphead{padding:1.2rem 0 .4rem}
-.apphead h1{font-size:1.4rem;margin:0}
+.apphead h1{font-size:1.4rem;margin:0;flex:1;text-align:center}
+.apphead .brand{display:flex;align-items:center;gap:.4rem}
+.apphead .brand img{height:2.8rem;width:auto;flex:none}
+.apphead .brand .bsp{flex:none;width:5.6rem}
+.apphead .meta{text-align:center}
+@media (max-width:30rem){.apphead h1{font-size:1.1rem}.apphead .brand img{height:2.2rem}.apphead .brand .bsp{display:none}}
 .tabs{display:flex;gap:.3rem;position:sticky;top:0;background:var(--bg);padding:.5rem 0;z-index:5;border-bottom:1px solid var(--line)}
 .tabs button{flex:1}
+.tabs button.more{flex:none}
 .step{counter-increment:step}
 .step>h2::before{content:counter(step) ". "}
 #root{counter-reset:step}

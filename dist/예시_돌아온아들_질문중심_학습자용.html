@@ -14,6 +14,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font-family:"Pretendard","No
 .top .bar{display:flex;align-items:center;gap:.4rem}
 .top .ttl{flex:1;min-width:0;font-weight:700;font-size:min(.95rem,18px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tools{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}
+.tools[hidden]{display:none}
 .tools button,.top .bar button{font-size:min(.85rem,16px);padding:4px 10px}
 .tools .fsz{min-width:44px;display:inline-flex;align-items:center;justify-content:center;font-size:min(.8rem,14px);color:var(--sub)}
 main{flex:1;overflow-y:auto;padding:1rem .9rem 2rem;-webkit-overflow-scrolling:touch}
@@ -94,6 +95,9 @@ textarea.sm{min-height:4rem;font-size:.85rem}
 .memo input.good{border-color:var(--acc);background:var(--soft)}
 .memo input.retry{border-color:var(--warn);background:var(--warn-bg)}
 mark.miss{background:var(--warn-bg);color:var(--warn);border-radius:.2rem;padding:0 .15em}
+.row.one button{width:100%;min-height:48px;font-size:1rem}
+.row.three{flex-wrap:nowrap;gap:.35rem}
+.row.three button{flex:1;min-width:0;padding:.35rem .2rem;white-space:nowrap;font-size:min(.85rem,16px)}
 </style>
 </head>
 <body>
@@ -235,10 +239,10 @@ mark.miss{background:var(--warn-bg);color:var(--warn);border-radius:.2rem;paddin
     hint: ['힌트', 'Hint', '提示', 'ヒント'], voice: ['음성 답변', 'Voice answer', '语音回答', '音声回答'],
     follow: ['꼬리 질문', 'Follow-up', '追问', '追加質問'], passage: ['본문 보기', 'Passage', '查看经文', '本文を見る'],
     lesson: ['과', 'Lesson', '课', '課'], stage: ['단계', 'Stage', '阶段', '段階'],
-    s1: ['도입 · 통념 꺼내기', 'Opening · Common assumptions', '导入 · 说出常识', '導入 · 通念を出す'],
-    s2: ['관찰과 심화 · 틈 발견하기', 'Observation · Find the gap', '观察与深入 · 发现差距', '観察と深化 · ずれを見つける'],
-    s3: ['반문과 확장 · 깊이 파고들기', 'Probing · Dig deeper', '反问与扩展 · 深入挖掘', '問い直しと拡張 · 深く掘る'],
-    s4: ['종합 · 스스로 정의하기', 'Synthesis · Define it yourself', '综合 · 自己定义', '総合 · 自分で定義する'],
+    s1: ['도입', 'Opening', '导入', '導入'],
+    s2: ['관찰과 심화', 'Observation', '观察与深入', '観察と深化'],
+    s3: ['깊이 파고들기', 'Dig deeper', '深入挖掘', '深く掘る'],
+    s4: ['마무리', 'Wrap-up', '总结', 'まとめ'],
     a1: ['나의 생각', 'My thoughts', '我的想法', '私の考え'], a2: ['발견한 구절', 'Verses I found', '我发现的经文', '見つけた聖句'],
     a3: ['생각의 변화', 'How my thinking changed', '想法的变化', '考えの変化'], a4: ['나의 한 문장', 'My one sentence', '我的一句话', '私の一文'],
     guide: ['학습 안내', 'Study guide', '学习指引', '学習案内'], reading: ['읽을 말씀', 'Scripture', '阅读经文', '読むみことば'],
@@ -249,7 +253,7 @@ mark.miss{background:var(--warn-bg);color:var(--warn);border-radius:.2rem;paddin
     finish: ['학습 완료', 'Finish', '完成学习', '学習完了'], done: ['완료', 'Done', '完成', '完了'],
     commentary: ['마무리 해설', 'Closing commentary', '总结讲解', 'まとめの解説'], prayerEx: ['기도 예시', 'Sample prayer', '祷告示例', '祈りの例'],
     summary: ['학습 요약', 'Study summary', '学习摘要', '学習のまとめ'], nextLesson: ['다음 과', 'Next lesson', '下一课', '次の課'],
-    recDl: ['기록 HTML 다운로드', 'Download record (HTML)', '下载记录 (HTML)', '記録をダウンロード (HTML)'],
+    recDl: ['외부공유', 'Share', '分享', '共有'],
     backup: ['JSON 백업', 'JSON backup', 'JSON 备份', 'JSON バックアップ'], restore: ['백업 복원', 'Restore', '恢复备份', '復元'],
     delAll: ['전체 기록 삭제', 'Delete all records', '删除全部记录', '全記録を削除'], del: ['삭제', 'Delete', '删除', '削除'],
     search: ['기록 검색', 'Search records', '搜索记录', '記録を検索'], fav: ['즐겨찾기', 'Favorite', '收藏', 'お気に入り'],
@@ -400,18 +404,22 @@ mark.miss{background:var(--warn-bg);color:var(--warn);border-radius:.2rem;paddin
   }
 
   /* ---------- 화면 틀 ---------- */
-  var mainEl, fszEl, navBtns = {}, pronBtn;
+  var mainEl, fszEl, navBtns = {};
   function shell() {
     var app = document.getElementById('app');
     fszEl = h('span', { class: 'fsz', 'aria-live': 'polite' });
-    pronBtn = btn('', pronDialog);
+    /* 도구 모음은 필요할 때만 펼친다: 번역 · 글자 크기 · 성경 */
+    var tools = h('div', { class: 'tools', role: 'toolbar', 'aria-label': 'tools', hidden: !state.tools },
+      btn(T('translate'), trDialog),
+      btn('A−', function () { setFont(state.font - 2); }, '', '글자 작게'), fszEl,
+      btn('A+', function () { setFont(state.font + 2); }, '', '글자 크게'),
+      btn(T('bible'), function () { bibleDialog(); }));
+    var tg = h('button', { type: 'button', class: 'ghost', 'aria-label': '도구 모음 열기/닫기', 'aria-expanded': state.tools ? 'true' : 'false', text: state.tools ? '도구 ▴' : '도구 ▾', onclick: function () {
+      state.tools = !state.tools; tools.hidden = !state.tools; tg.textContent = state.tools ? '도구 ▴' : '도구 ▾'; tg.setAttribute('aria-expanded', state.tools ? 'true' : 'false'); saveState();
+    } });
     var top = h('header', { class: 'top' },
-      h('div', { class: 'bar' }, btn('☰', menuDialog, 'ghost', T('menu')), h('div', { class: 'ttl', text: book.title })),
-      h('div', { class: 'tools', role: 'toolbar', 'aria-label': 'tools' },
-        btn(T('translate'), trDialog), pronBtn,
-        btn('A−', function () { setFont(state.font - 2); }, '', '글자 작게'), fszEl,
-        btn('A+', function () { setFont(state.font + 2); }, '', '글자 크게'), btn(T('reset'), function () { setFont(18); }, '', '기본 글자 크기'),
-        btn(T('listen'), listenDialog), btn(T('bible'), function () { bibleDialog(); }), btn(T('share'), shareDialog)));
+      h('div', { class: 'bar' }, btn('☰', menuDialog, 'ghost', T('menu')), h('div', { class: 'ttl', text: book.title }), tg),
+      tools);
     mainEl = h('main', { id: 'main', tabindex: '-1' });
     var nav = h('nav', { class: 'bot', 'aria-label': 'main' });
     ['home', 'book', 'learn', 'reflect', 'records'].forEach(function (t) {
@@ -425,22 +433,18 @@ mark.miss{background:var(--warn-bg);color:var(--warn);border-radius:.2rem;paddin
     document.documentElement.style.setProperty('--fs', state.font + 'px');
     document.documentElement.lang = state.uiLang;
     fszEl.textContent = state.font + 'px';
-    pronBtn.textContent = T('pron') + ' ' + (state.pron ? '●' : '○'); pronBtn.className = state.pron ? 'on' : '';
-    pronBtn.setAttribute('aria-pressed', state.pron ? 'true' : 'false');
     Object.keys(navBtns).forEach(function (t) { if (t === state.tab) navBtns[t].setAttribute('aria-current', 'page'); else navBtns[t].removeAttribute('aria-current'); });
     mainEl.textContent = ''; pronShown = false; refShown = false;
-    if (!storageOk) mainEl.appendChild(h('div', { class: 'note', text: (isPreview ? '미리보기 모드: 개인 기록 저장과 외부 전송이 차단됩니다. ' : '') + T('storeFail') }));
+    if (!storageOk && !isPreview) mainEl.appendChild(h('div', { class: 'note', text: T('storeFail') }));
     var body = h('div'); views[state.tab](body); mainEl.appendChild(body);
     if (refShown) body.insertBefore(h('div', { class: 'note', text: T('refNote') }), body.firstChild);
-    if (pronShown) body.appendChild(h('div', { class: 'meta', text: T('pronNote') }));
     mainEl.scrollTop = st; saveState();
   }
   function go(lesson, stage) { state.lesson = lesson; state.stage = stage; state.tab = 'learn'; state.started = true; render(); }
   function curLesson() { return book.lessons[state.lesson]; }
   function variantLabel() { return book.variant === 'learner' ? T('learner') : book.variant === 'leader' ? T('leader') : canLeader ? T('integ') : T('learner'); }
   function draftNote() {
-    if (book.draftKind === 'rule') return h('div', { class: 'note', text: '규칙 기반 초안입니다 — AI 분석 결과가 아니며, 질문과 해설은 인도자의 검토가 필요합니다.' });
-    if (book.draftKind === 'sample') return h('div', { class: 'info', text: '지침 10절의 예시를 재구성한 샘플입니다. 실제 교재를 변환한 결과가 아닙니다.' });
+        if (book.draftKind === 'sample') return h('div', { class: 'info', text: '지침 10절의 예시를 재구성한 샘플입니다. 실제 교재를 변환한 결과가 아닙니다.' });
     return null;
   }
 
@@ -509,12 +513,13 @@ mark.miss{background:var(--warn-bg);color:var(--warn);border-radius:.2rem;paddin
     if (note) add(m, h('div', { class: 'info' }, h('strong', { text: srcLabel(note.source) + ' · AI가 요약한 내 답변(AI 추론 · 내 글 아님): ' }), note.summary, h('span', { class: 'meta', text: '이 질문의 꼬리 질문을 마쳤습니다. 다음으로 넘어가세요.' })));
     var vbox = h('div'); add(m, vbox);
     var left = Math.max(0, maxTurns() - ts.length);
-    add(m, h('button', { type: 'button', class: 'chip' + (aiOn() ? ' ok' : ''), onclick: settingsDialog,
+    if (aiOn()) add(m, h('button', { type: 'button', class: 'chip ok', onclick: settingsDialog,
       text: (aiBusy ? 'AI 응답을 기다리는 중…' : aiOn() && aiStatus === 'error' ? '◐ AI 연결 설정됨 · 최근 요청 실패 — 응답이 없으면 준비된 질문으로 전환합니다' : aiOn() ? '● AI 연결됨 — 답변을 제출하면 실시간 꼬리 질문을 받습니다' : '○ AI 미연결 — 준비된 질문과 힌트만 제공합니다') + ' · 남은 꼬리 질문 ' + (note ? 0 : left) + '회' }));
-    add(m, h('div', { class: 'row' },
+    add(m, h('div', { class: 'row one' },
+      h('button', { type: 'button', class: 'primary', disabled: aiBusy || !!note || left === 0, text: '의견 답변', onclick: function () { submitAnswer(L, n); } })));
+    add(m, h('div', { class: 'row three' },
       btn(T('hint') + ' (' + shown + '/' + hints.length + ')', function () { if (shown < hints.length) { state.hints[sid] = shown + 1; render(true); } else toast(hints.length ? '모든 힌트를 열었습니다.' : '이 질문에는 준비된 힌트가 없습니다.'); }),
       btn('🎤 ' + T('voice'), function () { var all = mainEl.querySelectorAll('textarea'), tg = all[all.length - 1] || ta; voiceAnswer(vbox, tg, function () { tg.dispatchEvent(new Event('input')); }); }),
-      h('button', { type: 'button', class: 'primary', disabled: aiBusy || !!note || left === 0, text: '답변 제출 → ' + T('follow'), onclick: function () { submitAnswer(L, n); } }),
       btn(T('passage'), function () { bibleDialog(); })));
     add(m, h('div', { class: 'row end' },
       btn('← ' + T('prev'), function () { if (n > 0) { state.stage = n - 1; render(); } else { state.tab = 'home'; render(); } }),
@@ -598,7 +603,7 @@ mark.miss{background:var(--warn-bg);color:var(--warn);border-radius:.2rem;paddin
       h('label', { class: 'chk' }, h('input', { type: 'checkbox', checked: r.checked, onchange: function (e) { r.checked = e.target.checked; sv(); } }), T('checked'))));
     add(m, field(T('prayer'), r.prayer, function (v) { r.prayer = v; sv(); }, true));
     add(m, memoCard(L));
-    add(m, h('span', { class: 'meta', text: '알림(리마인더)은 이 버전에서 제공하지 않습니다. ' + '개인 기록은 이 기기에만 저장되며 공유 파일에는 기본적으로 포함되지 않습니다. 나눔과 실천은 자발적으로 선택하세요.' }));
+    add(m, h('span', { class: 'meta', text: '개인 기록은 이 기기에만 저장되며 공유 파일에는 기본적으로 포함되지 않습니다. 나눔과 실천은 자발적으로 선택하세요.' }));
     add(m, h('div', { class: 'row end' },
       btn('← ' + T('prev'), function () { state.tab = 'learn'; state.stage = 3; render(); }),
       btn(T('finish'), function () { r.done = true; sv(); state.tab = 'learn'; state.stage = 5; render(); }, 'primary')));
@@ -740,7 +745,7 @@ mark.miss{background:var(--warn-bg);color:var(--warn);border-radius:.2rem;paddin
     if (idx < 0) book.lessons.some(function (L, i) { var r = records[L.id]; if (!r || !r.done) { idx = i; why = i ? '완료한 과의 다음 순서' : '첫 과'; return true; } return false; });
     var text = idx < 0 ? '모든 과를 마쳤습니다. 즐겨찾기한 기록을 다시 읽거나 핵심 성구를 암송해 보세요.' : '추천: ' + (idx + 1) + T('lesson') + ' · ' + book.lessons[idx].title + ' — ' + why;
     return h('div', { class: 'card' }, h('strong', { text: text }),
-      h('span', { class: 'meta', text: '난이도 ' + LEVELS[state.level] + ' · 학습 시간 ' + state.minutes + '분(꼬리 질문 최대 ' + maxTurns() + '회) · ' + (aiOn() ? 'AI 연결됨' : 'AI 미연결') + '. 추천은 완료한 과의 순서만 사용하며 답변 내용은 보지 않습니다. 목차에서 다른 과를 골라도 됩니다.' }),
+      h('span', { class: 'meta', text: '난이도 ' + LEVELS[state.level] + ' · 학습 시간 ' + state.minutes + '분(꼬리 질문 최대 ' + maxTurns() + '회)' + (aiOn() ? ' · AI 연결됨' : '') + '. 추천은 완료한 과의 순서만 사용하며 답변 내용은 보지 않습니다. 목차에서 다른 과를 골라도 됩니다.' }),
       h('div', { class: 'row' }, idx >= 0 ? btn('추천 과 ' + (records[book.lessons[idx].id] && records[book.lessons[idx].id].updatedAt ? T('cont') : T('start')), function () { go(idx, state.lesson === idx ? Math.min(state.stage, 4) : 0); }, 'primary') : null,
         btn('난이도 · 시간 · AI 설정', settingsDialog)));
   }
@@ -930,7 +935,10 @@ mark.miss{background:var(--warn-bg);color:var(--warn);border-radius:.2rem;paddin
       out += '<dt>나의 깨달음</dt><dd>' + e(r.insight || '—') + '</dd><dt>이번 주 실천</dt><dd>' + e('무엇을: ' + r.action.what + '\n언제: ' + r.action.when + '\n어떻게: ' + r.action.how + '\n점검 방법: ' + r.action.check + '\n점검 완료: ' + (r.checked ? '예' : '아니오')) + '</dd><dt>기도 제목</dt><dd>' + e(r.prayer || '—') + '</dd></dl>';
       if (r.done && L.closing && L.closing.summary) out += '<h3>마무리 해설 (교재 제공)</h3><p style="white-space:pre-wrap">' + e(L.closing.summary) + '</p>';
     });
-    download((book.title || '교재') + '_학습기록.html', out + '</body></html>');
+    var name = (book.title || '교재') + '_학습기록.html', html = out + '</body></html>', f;
+    try { f = new File([html], name, { type: 'text/html' }); } catch (e2) { f = null; }
+    if (f && navigator.canShare && navigator.canShare({ files: [f] })) navigator.share({ files: [f], title: book.title }).catch(function (er) { if (!er || er.name !== 'AbortError') download(name, html); });
+    else download(name, html);
   }
 
   /* ---------- 내보내기·공유·인쇄 ---------- */
@@ -999,93 +1007,77 @@ mark.miss{background:var(--warn-bg);color:var(--warn);border-radius:.2rem;paddin
   }
 
   /* ---------- 번역 ---------- */
-  function langSelect(id, val, withAuto, on) {
-    var s = h('select', { id: id, onchange: function () { on(s.value); } }, withAuto ? h('option', { value: 'auto', text: T('auto') + ' (' + (LANGS[book.lang || 'ko'] || book.lang) + ')' }) : null,
-      Object.keys(LANGS).map(function (l) { return h('option', { value: l, text: LANGS[l] + (getT(l) && !withAuto ? ' ✓' : '') }); }));
-    s.value = val; return s;
+  /* 번역: 언어를 고르면 바로 번역한다. 내장 번역이 있으면 그것을, 없으면 온라인 자동 번역(참고용)을 쓴다.
+     보내는 내용은 교재 본문(현재 과)뿐이며 내가 쓴 답변·기도 제목은 보내지 않는다. 중국어는 병음을 바로 붙인다. */
+  var trBusy = false, GT = { 'zh-Hans': 'zh-CN', 'zh-Hant': 'zh-TW' }, pyP = null;
+  function trKey(lang) { return K + 't:' + (book.version_id || 1) + ':' + lang; }
+  function trStore(lang) { return load(trKey(lang), null) || { blocks: {}, readings: {}, kind: 'machine' }; }
+  function gtx(lines, sl, tl) {
+    return fetch('https://translate.googleapis.com/translate_a/single?client=gtx&dt=t&sl=' + sl + '&tl=' + tl, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' }, body: 'q=' + encodeURIComponent(lines.join('\n')) })
+      .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+      .then(function (d) {
+        var out = (d[0] || []).map(function (s) { return s[0] || ''; }).join('').split('\n').map(function (s) { return s.trim(); });
+        if (out.length === lines.length) return out;
+        if (lines.length === 1) return [out.join(' ')];
+        return lines.reduce(function (p, l) { return p.then(function (acc) { return gtx([l], sl, tl).then(function (x) { return acc.concat(x); }); }); }, Promise.resolve([]));
+      });
   }
-  var trCtrl = null;
+  function pinyinLib() {
+    if (!pyP) pyP = new Promise(function (res, rej) {
+      var s = document.createElement('script'); s.src = 'https://cdn.jsdelivr.net/npm/pinyin-pro@3.19.6/dist/index.js'; s.crossOrigin = 'anonymous';
+      s.onload = function () { res(window.pinyinPro); }; s.onerror = function () { pyP = null; rej(new Error('pinyin')); }; document.head.appendChild(s);
+    });
+    return pyP;
+  }
+  function withPinyin(lang) {
+    var t = getT(lang);
+    if (!/^zh/.test(lang) || !t) return Promise.resolve();
+    var keys = Object.keys(t.blocks).filter(function (k) { return !(t.readings[k] && annotValid(t.readings[k].annot, t.blocks[k])) && !/[\[\]|]/.test(t.blocks[k]); });
+    if (!keys.length) return Promise.resolve();
+    return pinyinLib().then(function (lib) {
+      var cur = trStore(lang);
+      keys.forEach(function (k) {
+        var text = t.blocks[k], annot = lib.pinyin(text, { type: 'all' }).map(function (c) { return c.isZh ? '[' + c.origin + '|' + c.pinyin + ']' : c.origin; }).join('');
+        if (annotValid(annot, text)) { cur.blocks[k] = text; cur.readings[k] = { annot: annot, romanization: '', reviewStatus: 'auto' }; }
+      });
+      save(trKey(lang), cur); delete tcache[lang];
+    }).catch(function () { toast('병음을 불러오지 못했습니다. 인터넷 연결을 확인해 주세요.'); });
+  }
+  function translateTo(lang) {
+    if (trBusy) return;
+    closeModal();
+    if (lang === srcLang()) { state.view = 'orig'; render(true); return; }
+    var src = collectBlocks(book, { leader: canLeader, lessonIndex: state.lesson }); if (book.title) src.title = book.title;
+    var have = getT(lang) || { blocks: {} }, keys = Object.keys(src).filter(function (k) { return !have.blocks[k]; });
+    function show() { state.tlang = lang; state.pron = true; if (state.view === 'orig') state.view = 'both'; return withPinyin(lang).then(function () { trBusy = false; render(true); }); }
+    if (!keys.length) { trBusy = true; show(); return; }
+    if (!state.trOk) {
+      if (!window.confirm('교재 본문을 온라인 자동 번역(Google 번역)으로 보내 번역합니다. 내가 쓴 답변과 기도 제목은 보내지 않습니다. 계속할까요?')) return;
+      state.trOk = true;
+    }
+    var lines = [], map = [];
+    keys.forEach(function (k) { src[k].split('\n').forEach(function (l) { if (l.trim()) { map.push(k); lines.push(l.trim()); } }); });
+    var chunks = [], cur = [], n = 0;
+    lines.forEach(function (l, i) { if (n + l.length > 1200 && cur.length) { chunks.push(cur); cur = []; n = 0; } cur.push(i); n += l.length; });
+    if (cur.length) chunks.push(cur);
+    var out = {}, sl = GT[srcLang()] || srcLang(), tl = GT[lang] || lang;
+    trBusy = true; toast(LANGS[lang] + ' 번역 중…');
+    chunks.reduce(function (p, c) {
+      return p.then(function () { return gtx(c.map(function (i) { return lines[i]; }), sl, tl); }).then(function (tr) { c.forEach(function (i, j) { var k = map[i]; out[k] = (out[k] ? out[k] + '\n' : '') + (tr[j] || ''); }); });
+    }, Promise.resolve()).then(function () {
+      var st = trStore(lang);
+      Object.keys(out).forEach(function (k) { if (out[k].trim()) { st.blocks[k] = out[k]; delete st.readings[k]; } });
+      save(trKey(lang), st); delete tcache[lang];
+      return show();
+    }).then(function () { toast(LANGS[lang] + ' 번역 완료 (자동 번역 · 참고용)'); }, function () { trBusy = false; render(true); toast('번역하지 못했습니다. 인터넷 연결을 확인한 뒤 다시 눌러 주세요.'); });
+  }
   function trDialog() {
-    var scope = 'cur', body = h('div'), status = h('div', { class: 'info', role: 'status', style: 'display:none' }), extra = h('div'), prog = h('progress', { max: 1, value: 0, style: 'display:none' });
-    function say(t) { status.style.display = t ? '' : 'none'; status.textContent = t || ''; }
-    function viewBtns() {
-      return h('div', { class: 'row', role: 'group', 'aria-label': 'view' }, ['orig', 'trans', 'both'].map(function (v) {
-        return btn(T(v), function () {
-          if (v !== 'orig' && state.tlang !== srcLang() && !getT(state.tlang)) { say(T('noEmbedded')); connect(); return; }
-          state.view = v; closeModal(); render(true);
-        }, state.view === v ? 'on' : '');
-      }));
-    }
-    function blocksFor() { return collectBlocks(book, { leader: state.mode === 'leader' && canLeader, lessonIndex: scope === 'cur' ? state.lesson : null }); }
-    function applyResult(d, lang) {
-      if (!d || typeof d.blocks !== 'object' || !d.blocks) throw new Error('blocks 객체가 없습니다.');
-      var all = collectBlocks(book, { leader: canLeader }), cur = load(K + 't:' + (book.version_id || 1) + ':' + lang, { blocks: {}, readings: {}, kind: 'reference' }), n = 0;
-      Object.keys(d.blocks).forEach(function (k) { if (all[k] && typeof d.blocks[k] === 'string' && d.blocks[k].trim()) { cur.blocks[k] = d.blocks[k]; n++; delete cur.readings[k]; } });
-      Object.keys(d.readings || {}).forEach(function (k) { var r = d.readings[k]; if (cur.blocks[k] && r && typeof r.annot === 'string') cur.readings[k] = { annot: r.annot, romanization: typeof r.romanization === 'string' ? r.romanization : '', reviewStatus: 'unreviewed' }; });
-      if (!n) throw new Error('이 교재의 블록 ID와 일치하는 번역이 없습니다.');
-      save(K + 't:' + (book.version_id || 1) + ':' + lang, cur); delete tcache[lang];
-      return n;
-    }
-    function connect() {
-      var lang = state.tlang, src = blocksFor();
-      var req = '다음 성경학습 교재 블록을 ' + (LANGS[srcLang()] || srcLang()) + '에서 ' + LANGS[lang] + '(' + lang + ')로 번역하시오.\n' +
-        '- 키(블록 ID)와 성경 장절 표기, 단계 순서를 바꾸지 않는다. 성경 인용문은 공식 번역본이 아닌 참고 번역으로 옮긴다.\n' +
-        '- 결과는 설명 없이 JSON만 출력한다: {"lang":"' + lang + '","blocks":{"<키>":"<번역문>"}' +
-        (/^zh|^ja$/.test(lang) ? ',"readings":{"<키>":{"annot":"' + (lang === 'ja' ? '[神|かみ]は[愛|あい]です。' : '[神|shén][爱|ài][世人|shìrén]。') + '","romanization":"' + (lang === 'ja' ? 'Kami wa ai desu.' : '') + '"}}}\n- annot는 번역문과 글자가 정확히 같아야 하며 ' + (lang === 'ja' ? '한자에만 [한자|히라가나]를 붙이고 romanization은 수정 헵번식(장음 포함)으로 쓴다.' : '한자마다 [한자|성조 부호 병음]을 붙인다(경성은 부호 없음).') : '}') +
-        '\n\n' + JSON.stringify({ blocks: src }, null, 1);
-      var ta = h('textarea', { 'aria-label': '외부 AI 번역 결과(JSON) 붙여넣기', placeholder: '{"lang":"' + lang + '","blocks":{…}}' });
-      var ep = h('input', { type: 'url', id: 'trep', placeholder: 'https://…/translate', value: state.trEndpoint || ai.endpoint || '' });
-      var ok = h('input', { type: 'checkbox' });
-      extra.textContent = '';
-      add(extra, [h('h3', { text: '① 외부 AI로 번역 (복사 → 붙여넣기)' }),
-      h('div', { class: 'meta', text: '개인 답변과 기도 제목은 요청에 포함되지 않습니다. 블록 ' + Object.keys(src).length + '개.' }),
-      h('div', { class: 'row' }, btn('외부 AI용 요청 ' + T('copy'), function () { copyText(req); })), ta,
-      h('div', { class: 'row' }, btn('결과 가져오기', function () {
-        try {
-          var raw = ta.value.trim().replace(/^```(?:json)?/i, '').replace(/```$/, '').trim();
-          var n = applyResult(JSON.parse(raw), lang); state.view = state.view === 'orig' ? 'trans' : state.view; closeModal(); render(true); toast(n + '개 블록의 번역을 가져왔습니다 (외부 AI 번역 · 검토 필요).');
-        } catch (e) { say('가져오기 실패: ' + e.message + ' 원문은 그대로 유지됩니다.'); }
-      }, 'primary')),
-      h('h3', { text: '② 번역 API 연결 (선택)' }),
-      h('div', { class: 'meta', text: '직접 운영하는 HTTPS 서버리스 프록시 주소만 입력하세요. 비밀 키는 프록시에 보관하며 이 파일에는 저장하지 않습니다. 제공자의 무료 한도는 서로 다릅니다.' }),
-      h('label', { for: 'trep', text: '프록시 주소' }), ep,
-      h('label', { class: 'chk' }, ok, '교재 본문(개인 기록 제외)을 위 주소로 전송하는 데 동의합니다'), prog,
-      h('div', { class: 'row' }, btn('API로 ' + T('doTr'), run), btn(T('cancel'), function () { if (trCtrl) trCtrl.abort(); }), btn(T('retry'), run))]);
-      function run() {
-        if (isPreview) return say('미리보기에서는 외부 전송이 차단됩니다.');
-        if (!/^https:\/\/|^http:\/\/(localhost|127\.0\.0\.1)(:|\/)/.test(ep.value)) return say('HTTPS 프록시 주소를 입력하세요.');
-        if (!ok.checked) return say('전송 동의가 필요합니다.');
-        state.trEndpoint = ep.value;
-        var keys = Object.keys(src), got = { blocks: {}, readings: {} }, i = 0;
-        trCtrl = new AbortController(); prog.style.display = ''; prog.max = keys.length; prog.value = 0; say('번역 중… 0 / ' + keys.length);
-        (function nextChunk() {
-          if (i >= keys.length) {
-            try { var n = applyResult(got, lang); state.view = state.view === 'orig' ? 'trans' : state.view; closeModal(); render(true); toast(n + '개 블록 번역 완료 (API 번역 · 참고용).'); } catch (e) { say('번역 실패: ' + e.message); }
-            return;
-          }
-          var part = {}; keys.slice(i, i + 20).forEach(function (k) { part[k] = src[k]; });
-          var hd = { 'Content-Type': 'application/json' }; if (ai.token && ep.value === ai.endpoint) hd['X-QBS-Token'] = ai.token;
-          fetch(ep.value, { method: 'POST', headers: hd, body: JSON.stringify({ mode: 'translate', source: srcLang(), target: lang, blocks: part }), signal: trCtrl.signal })
-            .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
-            .then(function (d) { Object.assign(got.blocks, d.blocks || {}); Object.assign(got.readings, d.readings || {}); i += 20; prog.value = Math.min(i, keys.length); say('번역 중… ' + prog.value + ' / ' + keys.length); nextChunk(); })
-            .catch(function (e) { prog.style.display = 'none'; say((e.name === 'AbortError' ? '번역을 취소했습니다.' : '번역 실패: ' + e.message + ' — 재시도할 수 있습니다.') + ' 원문을 그대로 표시합니다.'); });
-        })();
-      }
-    }
-    var ui = h('select', { id: 'uil', onchange: function () { state.uiLang = ui.value; shell(); render(true); trDialog(); } }, UI_LANGS.map(function (l) { return h('option', { value: l, text: LANGS[l] }); }));
-    ui.value = state.uiLang;
-    var sc = h('select', { id: 'trsc', onchange: function () { scope = sc.value; } }, h('option', { value: 'cur', text: T('scCur') }), h('option', { value: 'all', text: T('scAll') }));
-    add(body, [h('label', { for: 'trs', text: T('srcLang') }), langSelect('trs', state.slang, true, function (v) { state.slang = v; }),
-    h('label', { for: 'trt', text: T('tgtLang') }), langSelect('trt', state.tlang, false, function (v) { state.tlang = v; extra.textContent = ''; say(''); }),
-    h('label', { for: 'trsc', text: T('scope') }), sc,
-    h('div', { class: 'row' }, btn(T('doTr'), function () {
-      if (state.tlang === srcLang()) { state.view = 'orig'; closeModal(); render(true); toast(T('sameLang')); return; }
-      if (getT(state.tlang)) { if (state.view === 'orig') state.view = 'trans'; closeModal(); render(true); toast('내장 번역을 표시합니다 (오프라인).'); return; }
-      say(T('noEmbedded')); connect();
-    }, 'primary')), viewBtns(), status, extra,
-    h('label', { for: 'uil', text: T('uiLang') }), ui,
-    h('div', { class: 'meta', text: '개인 답변과 기도 제목은 번역 대상에서 제외됩니다. ✓ 표시는 이 파일에 번역이 들어 있는 언어입니다.' })]);
-    modal(T('translate'), body, function () { if (trCtrl) trCtrl.abort(); });
+    var body = h('div'), src = srcLang();
+    add(body, h('div', { class: 'row' }, Object.keys(LANGS).map(function (l) {
+      return btn(LANGS[l] + (l === src ? ' · 원문' : ''), function () { translateTo(l); }, (state.view === 'orig' ? l === src : l === state.tlang) ? 'on' : '');
+    })));
+    if (state.view !== 'orig') add(body, h('div', { class: 'row', role: 'group', 'aria-label': 'view' }, ['trans', 'both'].map(function (v) { return btn(T(v), function () { state.view = v; closeModal(); render(true); }, state.view === v ? 'on' : ''); })));
+    modal(T('translate'), body);
   }
   function pronDialog() {
     var body = h('div');
@@ -1169,6 +1161,7 @@ mark.miss{background:var(--warn-bg);color:var(--warn);border-radius:.2rem;paddin
       btn(T('leader'), function () { if (state.mode !== 'leader' && !window.confirm('인도자용 해설과 예상 답변이 표시됩니다. 학습자라면 학습을 마친 뒤 보는 것을 권합니다. 전환할까요?')) return; state.mode = 'leader'; closeModal(); render(); }, state.mode === 'leader' ? 'on' : ''))]);
     add(body, [h('div', { class: 'row' }, btn(T('preview'), function () { closeModal(); printView(); }), btn(T('save'), function () { saveHtml(book.variant || (canLeader ? 'integrated' : 'learner'), false); }),
       btn(T('records'), function () { state.tab = 'records'; closeModal(); render(); }), btn('학습 설정 · AI 연결', settingsDialog)),
+    h('div', { class: 'row' }, btn(T('listen'), listenDialog), btn(T('pron'), pronDialog), btn(T('share'), shareDialog)),
     h('div', { class: 'meta', text: variantLabel() + ' · 원본: ' + (book.sourceName || '미확인') + ' · ' + (storageOk ? '기록은 이 기기의 브라우저에 저장됩니다.' : T('storeFail')) })]);
     modal(T('menu'), body);
   }

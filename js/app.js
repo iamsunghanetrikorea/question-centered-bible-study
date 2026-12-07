@@ -92,12 +92,12 @@
     var o = h('div', { class: 'overlay' }, h('div', { class: 'obar' },
       btn('✕ 닫기', function () { o.remove(); URL.revokeObjectURL(url); render(); }, 'primary'),
       opts.preview ? [btn('모바일', function () { fr.className = 'mobile'; }), btn('전체 화면', function () { fr.className = ''; }), btn('다운로드', function () { download(opts.name, html); })] : null,
-      h('span', { class: 'sp', text: opts.preview ? '미리보기 — 다운로드 파일과 동일한 내용 · 기록 저장/외부 전송 차단' : opts.title })), h('div', { class: 'fw' }, fr));
+      h('span', { class: 'sp', text: opts.preview ? '' : opts.title })), h('div', { class: 'fw' }, fr));
     document.body.appendChild(o);
   }
 
   /* ---------- 상태 ---------- */
-  var tab = 'new', books = [], docs = [];
+  var tab = 'new', more = false, books = [], docs = [];
   var W = newWizard();
   function newWizard() { return { files: [], doc: null, starts: {}, busy: false, ctrl: null, prog: null, error: '', encoding: 'auto', skip: {}, meta: { title: '', audience: '장년 소그룹', pattern: '장년 소그룹', showAnswers: true, minutes: 60, people: '4~7명', version: '' }, aiErrors: [], aiWarnings: [], aiRaw: '', preview: false, method: '', result: null, openBlocks: false }; }
   function refresh() {
@@ -111,8 +111,9 @@
   function render() {
     var y = window.scrollY;
     root.textContent = '';
-    add(root, [h('header', { class: 'apphead' }, h('h1', { text: '질문 중심 성경학습' }), h('span', { class: 'meta', text: '기존 성경공부 교재를 4단계 질문 중심 자료로 바꾸고, 모바일 HTML로 학습·공유합니다.' })),
-    h('div', { class: 'tabs', role: 'tablist' }, [['new', '새 교재 만들기'], ['lib', '내 교재'], ['help', '안내']].map(function (t) { return h('button', { type: 'button', role: 'tab', 'aria-selected': tab === t[0] ? 'true' : 'false', class: tab === t[0] ? 'on' : '', text: t[1], onclick: function () { tab = t[0]; render(); window.scrollTo(0, 0); } }); }))]);
+    add(root, [h('header', { class: 'apphead' }, h('div', { class: 'brand' }, h('img', { src: 'img/logo.png', alt: '늘사랑교회', width: '600', height: '300' }), h('h1', { text: '늘사랑 - 모바일 성경학습' }), h('span', { class: 'bsp', 'aria-hidden': 'true' })), h('span', { class: 'meta', text: '기존 성경공부 교재를 4단계 질문 중심 자료로 바꾸고, 모바일 HTML로 학습·공유합니다.' })),
+    h('div', { class: 'tabs', role: 'tablist' }, [['new', '새 교재 만들기'], ['lib', '내 교재'], ['help', '안내']].filter(function (t) { return t[0] === 'new' || more || tab !== 'new'; }).map(function (t) { return h('button', { type: 'button', role: 'tab', 'aria-selected': tab === t[0] ? 'true' : 'false', class: tab === t[0] ? 'on' : '', text: t[1], onclick: function () { tab = t[0]; render(); window.scrollTo(0, 0); } }); }),
+      h('button', { type: 'button', class: 'ghost more', 'aria-label': '내 교재 · 안내 메뉴 ' + (more || tab !== 'new' ? '숨기기' : '보기'), 'aria-expanded': more || tab !== 'new' ? 'true' : 'false', text: more || tab !== 'new' ? '✕' : '⋯', onclick: function () { more = !(more || tab !== 'new'); tab = 'new'; render(); } }))]);
     if (!idbOk) add(root, h('div', { class: 'note', text: '이 브라우저에서는 저장소(IndexedDB)를 사용할 수 없습니다. 교재는 이 화면을 닫으면 사라지니 HTML로 내려받아 보관하세요.' }));
     ({ lib: viewLib, new: viewNew, help: viewHelp })[tab]();
     window.scrollTo(0, y);
@@ -208,7 +209,7 @@
   }
 
   /* ---------- 새 교재: 파일 등록 → 원문 확인 → 학습 설정 → 변환(예상 결과 → A/B 선택) → 결과 HTML ---------- */
-  var STAGES = ['도입', '관찰', '반문·확장', '종합·적용'];
+  var STAGES = ['도입', '관찰과 심화', '깊이 파고들기', '마무리'];
   var KIND = { rule: '규칙 기반 초안(AI 분석 아님)', ai: '외부 AI 변환 결과(검증 통과 · 검토 필요)', sample: '예시 교재', manual: '직접 편집' };
   function viewNew() {
     if (W.result) return stepResult();
@@ -233,8 +234,8 @@
     var enc = select([['auto', '인코딩 자동 (UTF-8 우선)'], ['utf-8', 'UTF-8'], ['euc-kr', 'EUC-KR / CP949'], ['utf-16le', 'UTF-16 LE']], W.encoding);
     enc.addEventListener('change', function () { W.encoding = enc.value; });
     var fs = W.files, f = fs[0], isText = f && /\.(md|txt)$/i.test(f.name), total = fs.reduce(function (a, x) { return a + x.size; }, 0);
-    add(root, h('section', { class: 'step' }, h('h2', { text: '파일 등록' }),
-      h('div', { class: 'filebox' }, h('p', { text: 'PDF · DOCX · HWPX · MD · TXT · JPG · PNG (최대 30MB)' }), input,
+    add(root, h('section', { class: 'step' }, h('h2', { text: '교재 등록' }),
+      h('div', { class: 'filebox' }, input, h('p', { text: '교재 파일을 첨부하세요. (지원 파일 양식: PDF · DOCX · HWPX · MD · TXT · JPG · PNG)' }),
         f ? h('p', null, h('strong', { text: f.name + (fs.length > 1 ? ' 외 ' + (fs.length - 1) + '개' : '') }), h('span', { class: 'meta', text: '크기 ' + size(total) })) : null),
       h('div', { class: 'meta', text: '파일을 고르면 바로 분석합니다. 사진(JPG·PNG)은 글자 인식으로 읽으며 여러 장을 함께 고를 수 있습니다. 파일은 이 기기 안에서만 처리합니다.' }),
       isText ? field('텍스트 인코딩', enc) : null,
