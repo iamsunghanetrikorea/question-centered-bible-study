@@ -22,6 +22,10 @@
 .blk.low{background:var(--warn-bg)}
 .filebox{border:2px dashed var(--line);border-radius:.9rem;padding:1.2rem;text-align:center;background:var(--card)}
 .filebox input[type=file]{max-width:100%}
+.filebox p{font-size:.72rem;color:var(--sub);margin:.5rem 0 0}
+.filebox p strong{font-size:.9rem;color:var(--ink)}
+.tabs.inline{position:static;border-bottom:0;padding:.6rem 0 .2rem}
+@media (max-width:30rem){.filebox{padding:.9rem .5rem}}
 ul.warns{margin:.3rem 0;padding-left:1.2rem;font-size:.85rem}
 .overlay{position:fixed;inset:0;background:#1e231c;z-index:55;display:flex;flex-direction:column}
 .overlay .obar{display:flex;flex-wrap:wrap;gap:.4rem;align-items:center;padding:.4rem .6rem;background:var(--card);border-bottom:1px solid var(--line)}

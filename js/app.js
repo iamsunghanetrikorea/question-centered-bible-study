@@ -111,12 +111,16 @@
   function render() {
     var y = window.scrollY;
     root.textContent = '';
-    add(root, [h('header', { class: 'apphead' }, h('div', { class: 'brand' }, h('img', { src: 'img/logo.png', alt: '늘사랑교회', width: '600', height: '300' }), h('h1', { text: '늘사랑 - 모바일 성경학습' }), h('span', { class: 'bsp', 'aria-hidden': 'true' })), h('span', { class: 'meta', text: '기존 성경공부 교재를 4단계 질문 중심 자료로 바꾸고, 모바일 HTML로 학습·공유합니다.' })),
-    h('div', { class: 'tabs', role: 'tablist' }, [['new', '새 교재 만들기'], ['lib', '내 교재'], ['help', '안내']].filter(function (t) { return t[0] === 'new' || more || tab !== 'new'; }).map(function (t) { return h('button', { type: 'button', role: 'tab', 'aria-selected': tab === t[0] ? 'true' : 'false', class: tab === t[0] ? 'on' : '', text: t[1], onclick: function () { tab = t[0]; render(); window.scrollTo(0, 0); } }); }),
-      h('button', { type: 'button', class: 'ghost more', 'aria-label': '내 교재 · 안내 메뉴 ' + (more || tab !== 'new' ? '숨기기' : '보기'), 'aria-expanded': more || tab !== 'new' ? 'true' : 'false', text: more || tab !== 'new' ? '✕' : '⋯', onclick: function () { more = !(more || tab !== 'new'); tab = 'new'; render(); } }))]);
+    add(root, [h('header', { class: 'apphead' }, h('div', { class: 'brand' }, h('img', { src: 'img/logo.png', alt: '늘사랑교회', width: '600', height: '300' }), h('h1', { text: '늘사랑 - 모바일 성경학습' }), h('span', { class: 'bsp', 'aria-hidden': 'true' })), h('span', { class: 'meta', text: '기존 성경공부 교재를 4단계 질문 중심 자료로 바꾸고, 모바일 HTML로 학습·공유합니다.' }))]);
+    if (tab !== 'new' || W.result) add(root, tabsBar());
     if (!idbOk) add(root, h('div', { class: 'note', text: '이 브라우저에서는 저장소(IndexedDB)를 사용할 수 없습니다. 교재는 이 화면을 닫으면 사라지니 HTML로 내려받아 보관하세요.' }));
     ({ lib: viewLib, new: viewNew, help: viewHelp })[tab]();
     window.scrollTo(0, y);
+  }
+  /* 탭 줄: 새 교재 만들기 화면에서는 파일 선택 박스 아래에 두고(onNew = 파일 선택 열기), 다른 화면에서는 맨 위에 둔다 */
+  function tabsBar(onNew) {
+    return h('div', { class: 'tabs' + (onNew ? ' inline' : ''), role: 'tablist' }, [['new', '새 교재 만들기'], ['lib', '내 교재'], ['help', '안내']].filter(function (t) { return t[0] === 'new' || more || tab !== 'new'; }).map(function (t) { return h('button', { type: 'button', role: 'tab', 'aria-selected': tab === t[0] ? 'true' : 'false', class: tab === t[0] ? 'on' : '', text: t[1], onclick: function () { if (onNew && t[0] === 'new') return onNew(); tab = t[0]; render(); window.scrollTo(0, 0); } }); }),
+      h('button', { type: 'button', class: 'ghost more', 'aria-label': '내 교재 · 안내 메뉴 ' + (more || tab !== 'new' ? '숨기기' : '보기'), 'aria-expanded': more || tab !== 'new' ? 'true' : 'false', text: more || tab !== 'new' ? '✕' : '⋯', onclick: function () { more = !(more || tab !== 'new'); tab = 'new'; render(); } }));
   }
 
   /* ---------- 내 교재 ---------- */
@@ -214,13 +218,8 @@
   function viewNew() {
     if (W.result) return stepResult();
     stepFile(); if (W.doc) { stepPreview(); stepMeta(); stepGenerate(); }
-    if (docs.length) add(root, h('details', null, h('summary', { text: '저장된 추출 결과 (' + docs.length + ')' }), docs.map(function (d) {
-      return h('div', { class: 'row' }, h('span', { style: 'flex:1;align-self:center', text: d.name + ' · 블록 ' + d.blocks.length + '개' }),
-        btn('다시 열기', function () { W = newWizard(); W.doc = d; W.starts = d.starts || C.autoStarts(d.blocks); W.meta.title = d.name.replace(/\.[^.]+$/, ''); render(); }),
-        btn('삭제', function () { if (window.confirm('"' + d.name + '" 추출 결과를 삭제할까요?')) store.del('docs', d.id).then(refresh); }));
-    })));
   }
-  function saveDoc() { var d = Object.assign({}, W.doc, { starts: W.starts }); delete d._pdf; return store.put('docs', d).then(function () { return store.all('docs'); }).then(function (r) { docs = r; }); }
+  function saveDoc() { return Promise.resolve(); } // 추출 결과는 화면에만 두고 따로 저장하지 않는다
   function progressUi() {
     return W.prog ? h('div', { class: 'card', role: 'status' }, h('span', { text: W.prog.label }), h('progress', { max: W.prog.total || 1, value: W.prog.done || 0 }),
       h('div', { class: 'row' }, btn('취소', function () { if (W.ctrl) W.ctrl.abort(); }))) : null;
@@ -237,7 +236,8 @@
     add(root, h('section', { class: 'step' }, h('h2', { text: '교재 등록' }),
       h('div', { class: 'filebox' }, input, h('p', { text: '교재 파일을 첨부하세요. (지원 파일 양식: PDF · DOCX · HWPX · MD · TXT · JPG · PNG)' }),
         f ? h('p', null, h('strong', { text: f.name + (fs.length > 1 ? ' 외 ' + (fs.length - 1) + '개' : '') }), h('span', { class: 'meta', text: '크기 ' + size(total) })) : null),
-      h('div', { class: 'meta', text: '파일을 고르면 바로 분석합니다. 사진(JPG·PNG)은 글자 인식으로 읽으며 여러 장을 함께 고를 수 있습니다. 파일은 이 기기 안에서만 처리합니다.' }),
+      tabsBar(function () { input.click(); }),
+      h('div', { class: 'meta', text: '목장모임지, 전도지, 성경공부교재 등을 파일로 입력하세요. 파일을 고르면 바로 분석합니다. 사진(JPG·PNG)은 글자 인식으로 읽으며 여러 장을 함께 고를 수 있습니다. 파일은 이 기기 안에서만 처리합니다.' }),
       isText ? field('텍스트 인코딩', enc) : null,
       W.error ? h('div', { class: 'note', role: 'alert' }, W.error, f ? h('div', { class: 'row' }, btn('재시도', analyze)) : null) : null,
       h('div', { 'data-prog': '1' }, progressUi()),
