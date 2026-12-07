@@ -328,13 +328,6 @@
         L.stages.map(function (S, n) { return h('div', { class: 'qa' }, h('span', { class: 'badge', text: (n + 1) + '단계 · ' + STAGES[n] }), h('p', { class: 'eq', text: 'Q. ' + S.question }), b.showAnswers ? h('p', { class: 'ea', text: 'A. ' + S.answer }) : null); })));
     });
   }
-  function applyAi(raw) {
-    var ls = chosen(), r = C.importAi(raw, ls, meta());
-    W.aiErrors = r.errors; W.aiWarnings = r.warnings;
-    if (r.errors.length) { render(); toast('AI 결과에 빠진 항목이 있어 교재를 만들지 않았습니다.'); return; }
-    W.aiRaw = '';
-    finish(C.makeBook(meta(), r.lessons, 'ai', W.doc.warnings.concat(r.warnings).concat(['성경 번역본: ' + (W.meta.version || '미확인')])));
-  }
   function stepGenerate() {
     function need() { if (chosen().length) return false; toast('변환할 과를 선택하세요.'); return true; }
     var sec = h('section', { class: 'step' }, h('h2', { text: '질문 중심 교재 변환' }),
@@ -344,24 +337,8 @@
     if (!W.preview) return;
     var box = h('div', { 'data-expect': '1' }); drawExpect(box);
     add(sec, [h('h3', { text: '예상 결과' }), box,
-      h('div', { class: 'meta', text: '확인했으면 방식을 고르세요. A는 AI가 본문에 맞게 질문을 다듬고, B는 위 내용 그대로 바로 만듭니다.' }),
-      h('div', { class: 'row pick' },
-        btn('A 방식 · AI로 다듬기', function () { if (need()) return; W.method = 'A'; W.aiErrors = []; copyText(C.aiPrompt(meta(), chosen())); render(); }, 'primary'),
-        btn('B 방식 · 바로 만들기', function () { if (need()) return; finish(C.ruleBook(meta(), chosen(), W.doc.warnings)); }, 'primary'))]);
-    if (W.method !== 'A') return;
-    var ta = h('textarea', { class: 'sm', value: W.aiRaw, placeholder: 'AI가 준 결과를 여기에 붙여 넣으세요', 'aria-label': 'AI 결과 붙여넣기' });
-    ta.addEventListener('input', function () { W.aiRaw = ta.value; });
-    ta.addEventListener('paste', function () { setTimeout(function () { W.aiRaw = ta.value; if (ta.value.trim()) applyAi(ta.value); }, 0); });
-    add(sec, h('div', { class: 'card' }, h('h3', { text: 'A 방식 진행' }),
-      h('ol', null, h('li', { text: '요청을 복사했습니다. 사용하는 AI에 붙여 넣으세요.' }), h('li', { text: 'AI가 준 결과를 아래에 붙여 넣으면 바로 교재가 만들어집니다.' })), ta,
-      h('div', { class: 'row' }, btn('결과로 교재 만들기', function () { applyAi(ta.value); }, 'primary'),
-        btn('요청 다시 복사', function () { copyText(C.aiPrompt(meta(), chosen())); }),
-        chosen().length > 1 ? btn('과별로 나누어 복사', function () {
-          var ls = chosen(), body = h('div', null, h('div', { class: 'meta', text: '과마다 받은 결과의 lessons 항목을 순서대로 하나의 lessons 배열로 합쳐 붙여 넣으세요.' }), ls.map(function (L, i) { return h('div', { class: 'row' }, btn((i + 1) + '. ' + L.title.slice(0, 24) + ' 요청 복사', function () { copyText(C.aiPrompt(meta(), [L])); })); }));
-          modal('과별 요청 복사', body);
-        }) : null),
-      W.aiErrors.length ? h('div', { class: 'note', role: 'alert' }, h('strong', { text: 'AI 결과에 빠진 항목이 있습니다' }), h('ul', { class: 'warns' }, W.aiErrors.map(function (e) { return h('li', { text: e }); })),
-        h('div', { class: 'row' }, btn('수정 요청 복사', function () { copyText('방금 결과에 다음 문제가 있습니다. 같은 JSON 형식으로 전체를 다시 출력하시오.\n- ' + W.aiErrors.join('\n- ')); }))) : null));
+      h('div', { class: 'meta', text: '확인했으면 아래 버튼을 누르세요. 위 내용 그대로 교재가 만들어집니다.' }),
+      h('div', { class: 'row pick' }, btn('최종 만들기', function () { if (need()) return; finish(C.ruleBook(meta(), chosen(), W.doc.warnings)); }, 'primary'))]);
   }
   /* 파일 공유(외부공유): 기기의 공유 메뉴로 HTML 파일을 넘긴다 */
   function shareFile(b, variant, say) {
@@ -394,10 +371,10 @@
 
   /* ---------- 안내 ---------- */
   function viewHelp() {
-    add(root, [h('div', { class: 'card' }, h('h2', { text: '사용 순서' }), h('ol', null, ['새 교재 만들기에서 파일(문서 또는 사진)을 고르면 바로 분석합니다.', '학습 설정에서 대상을 고르면 그에 맞는 질문 형태가 정해집니다.', '"질문중심교재 변환"을 눌러 예상 결과를 확인하고 A 방식(AI로 다듬기) 또는 B 방식(바로 만들기)을 고릅니다.', '완성된 HTML을 미리보기·외부공유·저장하거나, 내 교재에서 학습합니다.'].map(function (t) { return h('li', { text: t }); }))),
+    add(root, [h('div', { class: 'card' }, h('h2', { text: '사용 순서' }), h('ol', null, ['새 교재 만들기에서 파일(문서 또는 사진)을 고르면 바로 분석합니다.', '학습 설정에서 대상을 고르면 그에 맞는 질문 형태가 정해집니다.', '"질문중심교재 변환"을 눌러 예상 결과를 확인하고 "최종 만들기"를 누릅니다.', '완성된 HTML을 미리보기·외부공유·저장하거나, 내 교재에서 학습합니다.'].map(function (t) { return h('li', { text: t }); }))),
     h('div', { class: 'card' }, h('h2', { text: '알아 둘 점' }), h('ul', null, [
-      '문서 분석은 브라우저 안에서 이루어지며, 사용자가 직접 복사해 외부 AI에 보내지 않는 한 문서를 외부로 보내지 않습니다.',
-      'A 방식은 이 앱에 AI가 연결되어 있지 않아, 복사된 요청을 사용하는 AI에 붙여 넣고 결과를 다시 붙여 넣는 방식입니다. B 방식은 AI 분석이 아닌 규칙 기반 초안입니다.',
+      '문서 분석은 브라우저 안에서 이루어지며 문서를 외부로 보내지 않습니다.',
+      '교재는 AI 분석이 아닌 규칙 기반 초안으로 만들어집니다. "질문 다듬기 (편집)"에서 본문에 맞게 고칠 수 있습니다.',
       '사진(JPG·PNG)과 스캔 문서는 글자 인식(OCR)으로 읽으므로 틀린 글자가 있을 수 있습니다.',
       '구형 HWP(바이너리), 암호화·DRM 문서는 지원하지 않습니다. HWPX로 저장해 등록하세요.',
       'PDF의 다단·표, DOCX의 텍스트 상자·각주, 그림 속 글자는 누락될 수 있어 원본 대조가 필요합니다. OCR 결과는 확정된 성경 본문이 아닙니다.',
