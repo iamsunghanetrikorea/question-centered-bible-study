@@ -72,7 +72,7 @@
   };
 
   /* ---------- 플레이어 템플릿 ---------- */
-  var assets = null, ASSET_V = '20261207t'; // 새 버전을 올릴 때 index.html의 ?v= 값과 함께 바꾼다(브라우저 캐시 방지)
+  var assets = null, ASSET_V = '20261207u'; // 새 버전을 올릴 때 index.html의 ?v= 값과 함께 바꾼다(브라우저 캐시 방지)
   function playerAssets() {
     if (!assets) assets = Promise.all(['player/player.css', 'player/player.js'].map(function (u) { return fetch(u + '?v=' + ASSET_V).then(function (r) { if (!r.ok) throw new Error(u); return r.text(); }); }))
       .then(function (a) { return { css: a[0], js: a[1] }; })
@@ -476,7 +476,7 @@
     if (!W.files.length || W.busy) return;
     W.busy = true; W.error = ''; W.doc = null; W.preview = false; W.method = ''; W.ctrl = new AbortController(); W.prog = { done: 0, total: 1, label: '형식 검사 중…' }; render();
     X.parse(W.files.length > 1 ? W.files : W.files[0], W.ctrl.signal, onProg, { encoding: W.encoding, askPassword: function (again) { return window.prompt(again ? '암호가 맞지 않습니다. PDF 암호를 다시 입력하세요.' : '암호로 보호된 PDF입니다. 암호를 입력하세요. (암호는 저장하지 않습니다)'); } })
-      .then(function (doc) { doc.id = 'doc' + Date.now().toString(36); W.doc = doc; W.starts = C.autoStarts(doc.blocks); return saveDoc(); })
+      .then(function (doc) { doc = C.focusSharing(doc); doc.id = 'doc' + Date.now().toString(36); W.doc = doc; W.starts = C.autoStarts(doc.blocks); return saveDoc(); })
       .catch(function (e) { W.error = e.name === 'AbortError' ? '분석을 취소했습니다.' : (e.message || String(e)); })
       .then(function () { W.busy = false; W.prog = null; W.ctrl = null; render(); });
   }

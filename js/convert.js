@@ -17,6 +17,28 @@
     blocks.forEach(function (b) { if (re.test(blockText(b)) && blockText(b).length < 80) s[b.id] = true; });
     return s;
   }
+  /* 목장 나눔지(5W: 환영·찬양·나눔과 적용·사역(광고)·증인): "나눔과 적용" 부분만 남긴다.
+     구역 제목 줄("• … – Welcome/Worship/Word/Work/Witness")을 기준으로 나누며, 그런 줄이 없으면 문서를 그대로 둔다. */
+  function focusSharing(doc) {
+    var SEC = /^\s*[•·∙▪■◆●○*-]?\s*(.{2,40}?)\s*[-–—]\s*(Welcome|Worship|Word|Works?|Witness)\s*$/i;
+    var KEEP = /나눔과\s*적용/, any = false, cur = null, out = [], dropped = {};
+    function isKeep(m) { return KEEP.test(m[1]) || /^word$/i.test(m[2]); }
+    doc.blocks.forEach(function (b) { blockText(b).split('\n').forEach(function (l) { var m = SEC.exec(l); if (m && isKeep(m)) any = true; }); });
+    if (!any) return doc;
+    doc.blocks.forEach(function (b) {
+      var kept = [];
+      blockText(b).split('\n').forEach(function (l) {
+        var m = SEC.exec(l);
+        if (m) { cur = isKeep(m) ? 'keep' : m[1].trim(); if (cur !== 'keep') dropped[cur] = true; return; }
+        if (cur === 'keep') kept.push(l);
+      });
+      var text = kept.join('\n').trim();
+      if (text) out.push(Object.assign({}, b, { text: text, edited: undefined }));
+    });
+    if (!out.length) return doc;
+    var names = Object.keys(dropped);
+    return Object.assign({}, doc, { blocks: out, warnings: (doc.warnings || []).concat(['목장 나눔지로 보여 "나눔과 적용" 부분만 반영했습니다.' + (names.length ? ' 제외한 부분: ' + names.join(', ') : '')]) });
+  }
   function splitLessons(doc, starts) {
     var blocks = doc.blocks.filter(function (b) { return blockText(b).trim(); }), lessons = [], cur = null;
     var ids = Object.keys(starts || {}).filter(function (k) { return starts[k]; });
@@ -318,5 +340,5 @@
     return b;
   }
 
-  window.QBSConvert = { PATTERNS: PATTERNS, findRefs: findRefs, autoStarts: autoStarts, splitLessons: splitLessons, ruleBook: ruleBook, aiPrompt: aiPrompt, importAi: importAi, makeBook: makeBook, trPrompt: trPrompt, importTranslation: importTranslation, addPinyin: addPinyin, sampleBook: sampleBook, parseJson: parseJson };
+  window.QBSConvert = { focusSharing: focusSharing, PATTERNS: PATTERNS, findRefs: findRefs, autoStarts: autoStarts, splitLessons: splitLessons, ruleBook: ruleBook, aiPrompt: aiPrompt, importAi: importAi, makeBook: makeBook, trPrompt: trPrompt, importTranslation: importTranslation, addPinyin: addPinyin, sampleBook: sampleBook, parseJson: parseJson };
 })();
