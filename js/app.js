@@ -72,7 +72,7 @@
   };
 
   /* ---------- 플레이어 템플릿 ---------- */
-  var assets = null, ASSET_V = '20261207n'; // 새 버전을 올릴 때 index.html의 ?v= 값과 함께 바꾼다(브라우저 캐시 방지)
+  var assets = null, ASSET_V = '20261207o'; // 새 버전을 올릴 때 index.html의 ?v= 값과 함께 바꾼다(브라우저 캐시 방지)
   function playerAssets() {
     if (!assets) assets = Promise.all(['player/player.css', 'player/player.js'].map(function (u) { return fetch(u + '?v=' + ASSET_V).then(function (r) { if (!r.ok) throw new Error(u); return r.text(); }); }))
       .then(function (a) { return { css: a[0], js: a[1] }; })
@@ -205,7 +205,7 @@
         btn('카톡공유', function () { kakaoShare(say); }),
         btn('파일불러오기', function () { input.click(); })),
       kakaoGuide ? h('div', { class: 'info' },
-        h('ol', null, ['카카오톡 대화방에서 받은 교재 파일(.html)을 눌러 "저장"(내려받기)합니다.', '아래 "받은 파일 고르기"를 눌러 그 파일을 고릅니다. 보통 "다운로드" 또는 "KakaoTalk" 폴더에 있습니다.', '고른 교재는 "교재" 목록에 저장됩니다.'].map(function (t) { return h('li', { text: t }); })),
+        h('ol', null, ['카카오톡 대화방에서 받은 교재 파일(.html)을 눌러 "저장"(내려받기)합니다.', '아래 "받은 파일 고르기"를 눌러 그 파일을 고릅니다. 보통 "다운로드" 또는 "KakaoTalk" 폴더에 있습니다.', '고른 교재는 "교재" 목록에 저장됩니다.', '앱으로 설치했다면(안드로이드): 카카오톡에서 파일을 길게 눌러 "공유" → "늘사랑 성경학습"을 고르면 바로 들어옵니다.'].map(function (t) { return h('li', { text: t }); })),
         h('div', { class: 'row' }, btn('받은 파일 고르기', function () { input.click(); }, 'primary'))) : null,
       status);
   }
@@ -503,5 +503,23 @@
   window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); installEvt = e; if (tab === 'new' && !W.busy && !W.doc && !W.result) render(); });
   window.addEventListener('appinstalled', function () { installEvt = null; toast('앱으로 설치했습니다. 홈 화면에서 여세요.'); render(); });
   if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () {}); });
-  refresh().catch(function (e) { render(); fail(e); });
+  /* 공유 메뉴로 받은 파일: 교재 파일(.html·.json)은 목록에 저장하고, 그 밖의 파일은 새 교재 만들기로 넘긴다 */
+  var sharedMark = /[?&]shared=/.test(location.search);
+  function takeShared() {
+    if (!sharedMark || !window.caches) return Promise.resolve([]);
+    try { history.replaceState(null, '', location.pathname); } catch (e) { }
+    return caches.open('qbs-share').then(function (c) {
+      return c.keys().then(function (ks) {
+        return Promise.all(ks.map(function (k) { return c.match(k).then(function (r) { return r.blob().then(function (bl) { var n = 'file'; try { n = decodeURIComponent(r.headers.get('X-Name') || 'file'); } catch (e) { } return new File([bl], n, { type: r.headers.get('Content-Type') || '' }); }); }); }));
+      });
+    }).then(function (fs) { return caches.delete('qbs-share').then(function () { return fs; }); }).catch(function () { return []; });
+  }
+  function useShared(fs) {
+    if (!fs.length) { if (sharedMark) toast('받은 파일이 없습니다. 카카오톡에서 파일을 골라 다시 공유해 주세요.'); return; }
+    var bk = fs.filter(function (f) { return /\.(html?|json)$/i.test(f.name) || /^(text\/html|application\/json)/.test(f.type); });
+    var src = fs.filter(function (f) { return bk.indexOf(f) < 0; });
+    if (bk.length) importFiles(bk);
+    else if (src.length) { W = newWizard(); W.files = src; W.meta.title = src[0].name.replace(/\.[^.]+$/, ''); tab = 'new'; analyze(); }
+  }
+  refresh().then(takeShared).then(useShared).catch(function (e) { render(); fail(e); });
 })();
