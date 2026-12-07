@@ -72,7 +72,7 @@
   };
 
   /* ---------- 플레이어 템플릿 ---------- */
-  var assets = null, ASSET_V = '20261207h'; // 새 버전을 올릴 때 index.html의 ?v= 값과 함께 바꾼다(브라우저 캐시 방지)
+  var assets = null, ASSET_V = '20261207k'; // 새 버전을 올릴 때 index.html의 ?v= 값과 함께 바꾼다(브라우저 캐시 방지)
   function playerAssets() {
     if (!assets) assets = Promise.all(['player/player.css', 'player/player.js'].map(function (u) { return fetch(u + '?v=' + ASSET_V).then(function (r) { if (!r.ok) throw new Error(u); return r.text(); }); }))
       .then(function (a) { return { css: a[0], js: a[1] }; })
@@ -91,10 +91,20 @@
     var fr = h('iframe', { src: url, title: opts.title, allow: opts.preview ? null : 'microphone; web-share; clipboard-write', sandbox: opts.preview ? 'allow-scripts allow-modals' : null, class: opts.preview ? 'mobile' : '' });
     function tool(m) { m.qbs = 'tool'; fr.contentWindow.postMessage(m, '*'); }
     var o = h('div', { class: 'overlay' }, h('div', { class: 'obar' },
-      btn('✕ 닫기', function () { o.remove(); URL.revokeObjectURL(url); render(); }, 'primary'),
+      btn('✕ 닫기', function () { window.removeEventListener('message', onMsg); o.remove(); URL.revokeObjectURL(url); render(); }, 'primary'),
       btn('번역', function () { tool({ cmd: 'translate' }); }), btn('A−', function () { tool({ cmd: 'font', delta: -1 }); }, '', '글자 작게'), btn('A+', function () { tool({ cmd: 'font', delta: 1 }); }, '', '글자 크게'),
       opts.preview ? [btn('모바일', function () { fr.className = 'mobile'; }), btn('전체 화면', function () { fr.className = ''; })] : null,
       h('span', { class: 'sp', text: opts.preview ? '' : opts.title })), h('div', { class: 'fw' }, fr));
+    var lastY = 0, lock = 0;
+    function onMsg(e) {
+      var d = e.data; if (e.source !== fr.contentWindow || !d || d.qbs !== 'scroll') return;
+      var y = +d.y || 0, bar = o.firstChild, now = Date.now(), was = bar.classList.contains('hide'), hide = was;
+      if (now < lock) { lastY = y; return; }   /* 줄이 사라지며 화면 높이가 바뀔 때 생기는 되튐 무시 */
+      if (y < 10) hide = false; else if (y > lastY + 6) hide = true; else if (y < lastY - 6) hide = false; else return;
+      lastY = y;
+      if (hide !== was) { bar.classList.toggle('hide', hide); lock = now + 350; }
+    }
+    window.addEventListener('message', onMsg);
     document.body.appendChild(o);
   }
 
@@ -242,12 +252,40 @@
     var fs = W.files, f = fs[0], isText = f && /\.(md|txt)$/i.test(f.name), total = fs.reduce(function (a, x) { return a + x.size; }, 0);
     add(root, h('section', { class: 'step first' }, h('h2', { text: '모바일용 성경 교재' }),
       h('div', { class: 'filebox' }, input, h('p', { class: 'lead', text: '성경공부 교재 파일을 첨부하세요 (예: 목장모임지, 전도지, 성경공부교재 파일 등)' }), h('p', { class: 'fmt', text: '(지원 양식: PDF · DOCX · HWPX · MD · TXT · JPG · PNG)' }),
-        f ? h('p', null, h('strong', { text: f.name + (fs.length > 1 ? ' 외 ' + (fs.length - 1) + '개' : '') }), h('span', { class: 'meta', text: '크기 ' + size(total) })) : null),
+        f ? h('p', null, h('strong', { text: f.name + (fs.length > 1 ? ' 외 ' + (fs.length - 1) + '개' : '') }), h('span', { class: 'meta', text: '크기 ' + size(total) })) : null,
+        f ? h('div', { class: 'row fview' }, btn('파일 보기', viewFiles)) : null),
       h('div', { class: 'meta', text: '파일을 고르면 바로 분석합니다. 사진(JPG·PNG)은 글자 인식으로 읽으며 여러 장을 함께 고를 수 있습니다. 파일은 이 기기 안에서만 처리합니다.' }),
       isText ? field('텍스트 인코딩', enc) : null,
       W.error ? h('div', { class: 'note', role: 'alert' }, W.error, f ? h('div', { class: 'row' }, btn('재시도', analyze)) : null) : null,
       h('div', { 'data-prog': '1' }, progressUi()),
-      null));
+      installUi()));
+  }
+  /* 고른 파일을 그대로 보여 준다: 사진·PDF·글은 원본, DOCX·HWPX는 읽어 낸 본문 */
+  function viewFiles() {
+    var urls = [], body = h('div', { class: 'fbody' });
+    function u(f) { var x = URL.createObjectURL(f); urls.push(x); return x; }
+    W.files.forEach(function (f) {
+      var box = h('div', { class: 'fitem' }, W.files.length > 1 ? h('div', { class: 'meta', text: f.name }) : null);
+      if (X.isImage(f)) box.appendChild(h('img', { src: u(f), alt: f.name }));
+      else if (/\.pdf$/i.test(f.name)) { var p = u(f); add(box, [h('div', { class: 'row' }, h('a', { href: p, target: '_blank', rel: 'noopener', class: 'btnlink', text: 'PDF 새 창에서 열기' })), h('iframe', { src: p, title: f.name, class: 'pdf' })]); }
+      else if (/\.(md|txt)$/i.test(f.name)) { var pre = h('pre', { text: '불러오는 중…' }); box.appendChild(pre); f.text().then(function (t) { pre.textContent = t; }); }
+      else add(box, [h('div', { class: 'meta', text: '이 형식은 원본 모양 그대로 보여 줄 수 없어, 읽어 낸 본문을 보여 드립니다.' }), h('pre', { text: W.doc ? W.doc.blocks.map(function (b) { return b.text; }).join('\n\n') : '아직 분석이 끝나지 않았습니다.' })]);
+      body.appendChild(box);
+    });
+    var o = h('div', { class: 'overlay fileview' }, h('div', { class: 'obar' },
+      btn('✕ 닫기', function () { o.remove(); urls.forEach(function (x) { URL.revokeObjectURL(x); }); }, 'primary'),
+      h('span', { class: 'sp', text: W.files[0].name + (W.files.length > 1 ? ' 외 ' + (W.files.length - 1) + '개' : '') })), body);
+    document.body.appendChild(o);
+  }
+  /* 웹앱 설치 */
+  function installUi() {
+    var standalone = (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || window.navigator.standalone;
+    var ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
+    if (standalone || (!installEvt && !ios)) return null;
+    return h('div', { class: 'row install' }, btn('📲 앱으로 설치', function () {
+      if (installEvt) { var ev = installEvt; installEvt = null; ev.prompt(); if (ev.userChoice) ev.userChoice.then(function () { render(); }); }
+      else window.alert('아이폰·아이패드: 사파리 아래의 공유 버튼을 누른 뒤 "홈 화면에 추가"를 고르면 앱으로 설치됩니다.');
+    }));
   }
   function analyze() {
     if (!W.files.length || W.busy) return;
@@ -387,5 +425,9 @@
       '분석 라이브러리(PDF.js, Mammoth.js, JSZip, Tesseract.js, DOMPurify, pinyin-pro)는 버전을 고정해 CDN에서 필요할 때 불러옵니다.'].map(function (t) { return h('li', { text: t }); })))]);
   }
 
+  var installEvt = null;
+  window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); installEvt = e; if (tab === 'new' && !W.busy && !W.doc && !W.result) render(); });
+  window.addEventListener('appinstalled', function () { installEvt = null; toast('앱으로 설치했습니다. 홈 화면에서 여세요.'); render(); });
+  if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () {}); });
   refresh().catch(function (e) { render(); fail(e); });
 })();

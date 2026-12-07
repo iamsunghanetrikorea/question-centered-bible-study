@@ -1,0 +1,17 @@
+{
+  "name": "늘사랑 - 모바일 성경학습",
+  "short_name": "늘사랑 성경학습",
+  "description": "기존 성경공부 교재를 4단계 질문 중심 자료로 바꾸고, 모바일에서 학습·공유합니다.",
+  "lang": "ko",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#ffffff",
+  "theme_color": "#2f5d46",
+  "icons": [
+    { "src": "img/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "img/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "img/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

@@ -364,5 +364,5 @@
       return parseText(file, buf, onProgress, opts);
     });
   }
-  window.QBSParsers = { parse: parse, ocrPdfPages: ocrPdfPages, loadScript: loadScript, LIB: LIB, LIMIT: LIMIT, HEAD_RE: HEAD_RE };
+  window.QBSParsers = { parse: parse, ocrPdfPages: ocrPdfPages, loadScript: loadScript, LIB: LIB, LIMIT: LIMIT, HEAD_RE: HEAD_RE, isImage: isImage };
 })();

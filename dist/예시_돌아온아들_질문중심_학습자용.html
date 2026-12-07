@@ -1168,6 +1168,18 @@ mark.miss{background:var(--warn-bg);color:var(--warn);border-radius:.2rem;paddin
     var d = e.data; if (e.source !== window.parent || !d || d.qbs !== 'tool') return;
     if (d.cmd === 'font') setFont(state.font + (d.delta > 0 ? 2 : -2)); else if (d.cmd === 'translate') trDialog();
   });
+  if (window.parent !== window) {
+    var scrollTick = false;
+    document.addEventListener('scroll', function (e) {
+      if (scrollTick) return; scrollTick = true;
+      var t = e.target;
+      setTimeout(function () {
+        scrollTick = false;
+        var y = (t === document || !t || t.scrollTop == null) ? (window.pageYOffset || document.documentElement.scrollTop || 0) : t.scrollTop;
+        try { window.parent.postMessage({ qbs: 'scroll', y: y }, '*'); } catch (err) {}
+      }, 80);
+    }, true);
+  }
   shell(); render();
 })();
 </script>
