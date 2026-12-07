@@ -72,7 +72,7 @@
   };
 
   /* ---------- 플레이어 템플릿 ---------- */
-  var assets = null, ASSET_V = '20261207m'; // 새 버전을 올릴 때 index.html의 ?v= 값과 함께 바꾼다(브라우저 캐시 방지)
+  var assets = null, ASSET_V = '20261207n'; // 새 버전을 올릴 때 index.html의 ?v= 값과 함께 바꾼다(브라우저 캐시 방지)
   function playerAssets() {
     if (!assets) assets = Promise.all(['player/player.css', 'player/player.js'].map(function (u) { return fetch(u + '?v=' + ASSET_V).then(function (r) { if (!r.ok) throw new Error(u); return r.text(); }); }))
       .then(function (a) { return { css: a[0], js: a[1] }; })
@@ -105,6 +105,7 @@
       if (hide !== was) { bar.classList.toggle('hide', hide); lock = now + 350; }
     }
     window.addEventListener('message', onMsg);
+    if (opts.tab) fr.addEventListener('load', function () { tool({ cmd: 'tab', tab: opts.tab }); });
     document.body.appendChild(o);
   }
 
@@ -137,19 +138,91 @@
     if (open) add(root, h('div', { class: 'tabs', role: 'tablist' }, [['lib', '내 교재'], ['help', '안내']].map(function (t) { return h('button', { type: 'button', role: 'tab', 'aria-selected': tab === t[0] ? 'true' : 'false', class: tab === t[0] ? 'on' : '', text: t[1], onclick: function () { tab = t[0]; render(); window.scrollTo(0, 0); } }); })));
     if (!idbOk) add(root, h('div', { class: 'note', text: '이 브라우저에서는 저장소(IndexedDB)를 사용할 수 없습니다. 교재는 이 화면을 닫으면 사라지니 HTML로 내려받아 보관하세요.' }));
     ({ lib: viewLib, new: viewNew, help: viewHelp })[tab]();
+    add(root, h('nav', { class: 'bot appnav', 'aria-label': '주 메뉴' }, [['home', '홈'], ['book', '교재'], ['learn', '학습'], ['reflect', '묵상'], ['records', '기록']].map(function (t) {
+      var on = (t[0] === 'home' && tab === 'new') || (t[0] === 'book' && tab === 'lib');
+      return h('button', { type: 'button', 'aria-current': on ? 'page' : null, text: t[1], onclick: function () { navGo(t[0]); } });
+    })));
     window.scrollTo(0, y);
+  }
+  /* 하단 메뉴: 홈·교재는 이 화면, 학습·묵상·기록은 고른 교재를 그 화면으로 연다 */
+  function curBook() {
+    var id = null; try { id = localStorage.getItem('qbs-app-cur'); } catch (e) { }
+    return (W.result && books.filter(function (b) { return b.id === W.result.id; })[0]) || books.filter(function (b) { return b.id === id; })[0] || books[0] || null;
+  }
+  function openBook(b, to) {
+    try { localStorage.setItem('qbs-app-cur', b.id); } catch (e) { }
+    buildVariant(b, 'integrated').then(function (html) { overlay(html, { title: b.title, tab: to || null }); }, fail);
+  }
+  function navGo(t) {
+    if (W.busy) return;
+    if (t === 'home') { if (tab === 'new' && !W.doc && !W.result) return; tab = 'new'; more = false; render(); window.scrollTo(0, 0); return; }
+    if (t === 'book') { tab = 'lib'; render(); window.scrollTo(0, 0); return; }
+    var b = curBook();
+    if (!b) { tab = 'lib'; render(); window.scrollTo(0, 0); toast('먼저 교재를 만들거나 불러오세요.'); return; }
+    openBook(b, t);
+  }
+
+  /* ---------- 교재 불러오기 · 카톡 ---------- */
+  function bookFromText(text) {
+    var m = /<script[^>]*id=["']qbs-data["'][^>]*>([\s\S]*?)<\/script>/i.exec(text), b;
+    try { b = JSON.parse(m ? m[1] : text); } catch (e) { throw new Error('이 앱에서 만든 교재 파일(.html)이 아닙니다.'); }
+    var errs = P.validateBook(b); if (errs.length) throw new Error('교재 파일을 읽지 못했습니다: ' + errs[0]);
+    return b;
+  }
+  function importFiles(files) {
+    var list = Array.prototype.slice.call(files || []); if (!list.length) return;
+    var ok = [], bad = [];
+    list.reduce(function (p, f) {
+      return p.then(function () { return f.text(); }).then(function (t) {
+        var b = bookFromText(t);
+        if (!b.id) b.id = 'b' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+        b.createdAt = new Date().toISOString(); if (!b.sourceName) b.sourceName = f.name;
+        return store.put('books', b).then(function () { ok.push(b); });
+      }).catch(function (e) { bad.push(f.name + ' — ' + (e.message || e)); });
+    }, Promise.resolve()).then(function () {
+      if (ok.length) { try { localStorage.setItem('qbs-app-cur', ok[ok.length - 1].id); } catch (e) { } tab = 'lib'; }
+      return refresh();
+    }).then(function () {
+      window.scrollTo(0, 0);
+      toast(ok.length ? '교재 ' + ok.length + '개를 불러와 "교재" 목록에 저장했습니다.' + (bad.length ? ' (실패 ' + bad.length + '개)' : '') : (bad[0] || '불러오지 못했습니다.'));
+    });
+  }
+  function kakaoShare(say) {
+    if (!books.length) { say('공유할 교재가 없습니다. 먼저 교재를 만들거나 불러오세요.'); return; }
+    if (books.length === 1) { shareFile(books[0], 'integrated', say); return; }
+    modal('카톡으로 공유할 교재', h('div', null, books.map(function (b) {
+      return h('div', { class: 'row' }, h('button', { type: 'button', class: 'wide', text: b.title, onclick: function () { var m = document.querySelector('.modal'); if (m) m.remove(); shareFile(b, 'integrated', say); } }));
+    })));
+  }
+  var kakaoGuide = false;
+  function loadUi() {
+    var status = h('div', { class: 'meta', role: 'status' });
+    function say(t) { status.textContent = t; }
+    var input = h('input', { type: 'file', multiple: true, accept: '.html,.htm,.json,text/html,application/json', style: 'display:none', 'aria-hidden': 'true', onchange: function () { var fs = input.files; importFiles(fs); input.value = ''; } });
+    return h('div', { class: 'loadui' }, input,
+      h('div', { class: 'row three' },
+        btn('카톡파일받기', function () { kakaoGuide = !kakaoGuide; render(); }, kakaoGuide ? 'on' : ''),
+        btn('카톡공유', function () { kakaoShare(say); }),
+        btn('파일불러오기', function () { input.click(); })),
+      kakaoGuide ? h('div', { class: 'info' },
+        h('ol', null, ['카카오톡 대화방에서 받은 교재 파일(.html)을 눌러 "저장"(내려받기)합니다.', '아래 "받은 파일 고르기"를 눌러 그 파일을 고릅니다. 보통 "다운로드" 또는 "KakaoTalk" 폴더에 있습니다.', '고른 교재는 "교재" 목록에 저장됩니다.'].map(function (t) { return h('li', { text: t }); })),
+        h('div', { class: 'row' }, btn('받은 파일 고르기', function () { input.click(); }, 'primary'))) : null,
+      status);
   }
 
   /* ---------- 내 교재 ---------- */
   function viewLib() {
+    add(root, h('section', { class: 'step first' }, h('h2', { text: '교재' }), loadUi()));
+    var cur = curBook();
     if (!books.length) add(root, h('div', { class: 'card' }, h('p', { text: '아직 교재가 없습니다. 기존 교재 파일(PDF·DOCX·HWPX·MD·TXT·JPG·PNG)을 등록하거나 예시 교재로 먼저 살펴보세요.' }),
       h('div', { class: 'row' }, btn('새 교재 만들기', function () { tab = 'new'; render(); }, 'primary'))));
     books.forEach(function (b) {
       var tl = Object.keys(b.translations || {});
-      add(root, h('div', { class: 'card' }, h('h2', { text: b.title }),
+      add(root, h('div', { class: 'card' + (cur && cur.id === b.id ? ' cur' : '') }, h('h2', { text: b.title }),
         h('span', { class: 'meta', text: b.lessons.length + '개 과 · ' + (KIND[b.draftKind] || '') + (b.pattern ? ' · ' + b.pattern : '') + ' · 원본: ' + (b.sourceName || '미확인') + (tl.length ? ' · 내장 번역: ' + tl.map(function (l) { return P.LANGS[l]; }).join(', ') : '') }),
         h('div', { class: 'row' },
-          btn('학습하기', function () { buildVariant(b, 'integrated').then(function (html) { overlay(html, { title: b.title }); }, fail); }, 'primary'),
+          btn('학습하기', function () { openBook(b, 'learn'); }, 'primary'),
+          btn('카톡공유', function () { shareFile(b, 'integrated', toast); }),
           btn('편집', function () { editor(b); }), btn('내보내기·공유', function () { exportDialog(b); }),
           btn('삭제', function () { if (window.confirm('"' + b.title + '" 교재를 삭제할까요? 이 교재의 학습 기록은 브라우저에 남아 있을 수 있습니다.')) store.del('books', b.id).then(refresh); }))));
     });
@@ -235,6 +308,7 @@
   function viewNew() {
     if (W.result) return stepResult();
     stepFile(); if (W.doc) { stepPreview(); stepMeta(); stepGenerate(); }
+    else if (!W.busy) add(root, h('section', { class: 'step first load' }, h('h2', { text: '2. 모바일용 성경 교재 불러오기' }), loadUi()));
   }
   function saveDoc() { return Promise.resolve(); } // 추출 결과는 화면에만 두고 따로 저장하지 않는다
   function progressUi() {
@@ -250,7 +324,7 @@
     var enc = select([['auto', '인코딩 자동 (UTF-8 우선)'], ['utf-8', 'UTF-8'], ['euc-kr', 'EUC-KR / CP949'], ['utf-16le', 'UTF-16 LE']], W.encoding);
     enc.addEventListener('change', function () { W.encoding = enc.value; });
     var fs = W.files, f = fs[0], isText = f && /\.(md|txt)$/i.test(f.name), total = fs.reduce(function (a, x) { return a + x.size; }, 0);
-    add(root, h('section', { class: 'step first' }, h('h2', { text: '모바일용 성경 교재' }),
+    add(root, h('section', { class: 'step first' }, h('h2', { text: '1. 모바일 성경교재 만들기' }),
       h('div', { class: 'filebox' }, input, h('p', { class: 'lead', text: '성경공부 교재 파일을 첨부하세요 (예: 목장모임지, 전도지, 성경공부교재 파일 등)' }), h('p', { class: 'fmt', text: '(지원 양식: PDF · DOCX · HWPX · MD · TXT · JPG · PNG)' }),
         f ? h('p', null, h('strong', { text: f.name + (fs.length > 1 ? ' 외 ' + (fs.length - 1) + '개' : '') }), h('span', { class: 'meta', text: '크기 ' + size(total) })) : null,
         f ? h('div', { class: 'row fview' }, btn('파일 보기', viewFiles)) : null),

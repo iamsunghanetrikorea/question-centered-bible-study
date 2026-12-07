@@ -631,7 +631,7 @@ mark.miss{background:var(--warn-bg);color:var(--warn);border-radius:.2rem;paddin
     h('div', { class: 'card' }, h('h3', { text: '원본 근거 및 확인 필요' }),
       h('span', { class: 'meta', text: '원본: ' + (book.sourceName || '미확인') + (L.sourceLoc ? ' · 위치: ' + L.sourceLoc : '') }),
       (L.warnings || []).length ? h('ul', null, L.warnings.map(function (x) { return h('li', { text: x }); })) : null, draftNote()),
-    h('div', { class: 'row' }, btn(T('recDl'), function () { recordHtml([L]); }),
+    h('div', { class: 'row' }, btn('카톡공유', function () { shareRecordText(L); }, 'primary'), btn(T('recDl'), function () { recordHtml([L]); }),
       btn('← ' + T('reflect'), function () { state.stage = 4; render(); }),
       state.lesson + 1 < book.lessons.length ? btn(T('nextLesson') + ' →', function () { go(state.lesson + 1, 0); }, 'primary') : btn(T('home'), function () { state.tab = 'home'; render(); }, 'primary'))]);
   }
@@ -919,6 +919,19 @@ mark.miss{background:var(--warn-bg);color:var(--warn);border-radius:.2rem;paddin
       } catch (e) { toast('복원 실패: ' + e.message); }
     };
     fr.readAsText(f);
+  }
+  /* 카톡공유: 학습 기록을 글로 만들어 공유 메뉴(카카오톡 등)로 보낸다. 공유를 못 쓰는 환경에서는 복사한다. */
+  function shareRecordText(L) {
+    var r = rec(L.id), out = ['[' + book.title + '] ' + (book.lessons.indexOf(L) + 1) + '과 · ' + L.title];
+    if ((L.references || []).length) out.push('본문: ' + L.references.join(', '));
+    L.stages.forEach(function (S, n) { var a = fullAnswer(L, n, r); if (a && a.trim()) out.push('', (n + 1) + '단계 · ' + stageQ(L, n).text, a.trim()); });
+    out.push('', '나눔 요약: ' + (r.insight || '—'), '이번 주 실천: ' + (r.action.what || '—'), '기도 제목: ' + (r.prayer || '—'));
+    var text = out.join('\n');
+    function copy() {
+      function fb() { var ta = h('textarea', { value: text }); document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); toast('복사했습니다. 카카오톡 대화방에 붙여 넣으세요.'); } catch (e) { toast('복사하지 못했습니다.'); } ta.remove(); }
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(function () { toast('복사했습니다. 카카오톡 대화방에 붙여 넣으세요.'); }, fb); else fb();
+    }
+    if (navigator.share) navigator.share({ title: book.title, text: text }).catch(function (er) { if (!er || er.name !== 'AbortError') copy(); }); else copy();
   }
   function recordHtml(lessons) {
     var e = escHtml, out = '<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>' + e(book.title) + ' 학습 기록</title><style>body{font-family:sans-serif;font-size:18px;line-height:1.7;max-width:40em;margin:1em auto;padding:0 1em}dt{font-weight:bold;margin-top:.8em}dd{margin:0;white-space:pre-wrap}h2{border-top:1px solid #ccc;padding-top:1em}</style></head><body><h1>' + e(book.title) + ' — 학습 기록</h1><p>저장 시각: ' + e(new Date().toLocaleString()) + ' · 개인 기록이 포함된 파일입니다. 답변은 내가 직접 쓴 글이며, 꼬리 질문에는 출처를 표시했습니다.</p>';
@@ -1242,6 +1255,7 @@ mark.miss{background:var(--warn-bg);color:var(--warn);border-radius:.2rem;paddin
   window.addEventListener('message', function (e) {
     var d = e.data; if (e.source !== window.parent || !d || d.qbs !== 'tool') return;
     if (d.cmd === 'font') setFont(state.font + (d.delta > 0 ? 2 : -2)); else if (d.cmd === 'translate') trDialog();
+    else if (d.cmd === 'tab' && ['home', 'book', 'learn', 'reflect', 'records'].indexOf(d.tab) >= 0) { state.tab = d.tab; render(); }
   });
   if (window.parent !== window) {
     var scrollTick = false;
