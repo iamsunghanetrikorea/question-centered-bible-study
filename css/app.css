@@ -116,6 +116,10 @@ nav.appnav{position:fixed;left:0;right:0;bottom:0;z-index:40}
 .use.u-title,p.u-title{background:#fde68a}.use.u-ref,p.u-ref{background:#bfdbfe}.use.u-quote,p.u-quote{background:#bbf7d0}.use.u-ask,p.u-ask{background:#fbcfe8}.use.u-summary,p.u-summary{background:#ddd6fe}.use.u-leader,p.u-leader{background:#fed7aa}
 .trace .src p[class^="u-"]{color:#1f241b}
 .one-ta.big{min-height:12rem}
+.one-micbox{position:relative}.one-micbox .one-ta{padding-bottom:3.4rem}
+.one-micbox .one-mic{position:absolute;right:.5rem;bottom:.5rem;width:2.8rem;height:2.8rem;min-width:0;padding:0;border-radius:50%;font-size:1.35rem;line-height:1}
+.one-micbox .one-mic.on{background:#b3261e;border-color:#b3261e;animation:micpulse 1.4s ease-in-out infinite}
+@keyframes micpulse{50%{box-shadow:0 0 0 .4rem rgba(179,38,30,.25)}}
 .one-verse,.one-src{border:1px solid var(--line);border-left:4px solid var(--acc);border-radius:.5rem;background:var(--card);padding:.5rem .7rem;margin:.3rem 0 .6rem;max-height:13rem;overflow:auto;font-size:.9rem;white-space:pre-wrap}
 .one-verse p{margin:.2rem 0 .6rem}
 .one-verse p.zh{line-height:2.3}

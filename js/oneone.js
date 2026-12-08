@@ -439,7 +439,47 @@
       document.body.appendChild(o);
     }
 
+    /* 마이크 입력: 브라우저의 음성 인식으로 말한 내용을 글 상자 끝에 이어 붙인다.
+       휴대폰에서 같은 말이 겹치지 않도록 한 마디씩 받고, 끄기 전까지 다시 시작한다. */
+    var rec = null;
+    function micBox(ta) {
+      var b = h('button', { type: 'button', class: 'one-mic', text: '🎤' }), say = h('div', { class: 'meta', role: 'status' });
+      function show(on) { b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); b.setAttribute('aria-label', on ? '마이크 입력 끝내기' : '마이크 입력 시작'); }
+      function stop(msg) { var r = rec; rec = null; if (r) try { r.stop(); } catch (e) { } show(false); say.textContent = msg || ''; }
+      function listen() {
+        var R = window.SpeechRecognition || window.webkitSpeechRecognition, r = new R(), failed = '';
+        r.lang = 'ko-KR'; r.interimResults = true; r.continuous = false;
+        r.onresult = function (e) {
+          var done = '', now = '';
+          for (var i = e.resultIndex; i < e.results.length; i++) { if (e.results[i].isFinal) done += e.results[i][0].transcript; else now += e.results[i][0].transcript; }
+          if (done.trim()) { ta.value = st.text = (ta.value && !/\s$/.test(ta.value) ? ta.value + '\n' : ta.value) + done.trim(); ta.scrollTop = ta.scrollHeight; }
+          say.textContent = now ? '듣는 중: ' + now : '🔴 듣는 중… 다시 누르면 끝납니다.';
+        };
+        r.onerror = function (e) {
+          if (e.error === 'no-speech' || e.error === 'aborted') return;
+          failed = e.error === 'not-allowed' || e.error === 'service-not-allowed' ? '마이크 사용이 허용되지 않았습니다. 브라우저 설정에서 마이크를 허용해 주세요.'
+            : e.error === 'network' ? '음성 인식에 인터넷 연결이 필요합니다.' : '마이크 입력을 할 수 없습니다 (' + e.error + ').';
+        };
+        r.onend = function () {
+          if (rec !== r) return;
+          if (failed || !ta.isConnected) { stop(failed); return; }
+          listen();
+        };
+        rec = r;
+        try { r.start(); } catch (e) { stop('마이크를 시작하지 못했습니다.'); }
+      }
+      b.addEventListener('click', function () {
+        if (rec) { stop(); return; }
+        if (!(window.SpeechRecognition || window.webkitSpeechRecognition)) { say.textContent = '이 브라우저는 마이크 입력을 지원하지 않습니다. 크롬이나 사파리로 열거나 키보드의 마이크를 사용해 주세요.'; return; }
+        show(true); say.textContent = '🔴 듣는 중… 다시 누르면 끝납니다.'; listen();
+      });
+      show(false);
+      return [h('div', { class: 'one-micbox' }, ta, b), say,
+        h('div', { class: 'meta', text: '🎤 마이크 입력은 브라우저의 음성 인식을 씁니다. 말소리가 브라우저 회사의 서버로 보내져 글로 바뀔 수 있습니다.' })];
+    }
+
     function inputSection(sec) {
+      if (rec) { var old = rec; rec = null; try { old.abort(); } catch (e) { } }
       var docIn = pickInput({ multiple: true, accept: '.pdf,.docx,.hwpx,.txt,.md' }, addDocs);
       var photoIn = pickInput({ multiple: true, accept: 'image/jpeg,image/png' }, addImages);
       var camIn = pickInput({ accept: 'image/*', capture: 'environment' }, addImages);
@@ -455,7 +495,7 @@
       if (st.mode === 'text') {
         var t = h('textarea', { class: 'one-ta', placeholder: '예: 용서 / 마태복음 18:21~35 / 설교문이나 나누고 싶은 글', value: st.text, 'aria-label': '텍스트 입력' });
         t.addEventListener('input', function () { st.text = t.value; });
-        sec.appendChild(t);
+        add(sec, micBox(t));
       } else if (st.mode === 'html') {
         var s = h('textarea', { class: 'one-ta', placeholder: 'HTML 소스를 붙여 넣으세요', value: st.html, 'aria-label': 'HTML 소스' });
         s.addEventListener('input', function () { st.html = s.value; });
