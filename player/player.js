@@ -117,7 +117,58 @@
     if (d.warnings != null && !Array.isArray(d.warnings)) e.push('warnings 형식 오류');
     return e;
   }
-  window.QBSPlayer = { LEVELS: LEVELS, TYPES: TYPES, validateFollow: validateFollow, parseLoose: parseLoose, LANGS: LANGS, collectBlocks: collectBlocks, stripLeader: stripLeader, hasLeaderData: hasLeaderData, buildHtml: buildHtml, fileName: fileName, parseAnnot: parseAnnot, annotValid: annotValid, validateBook: validateBook, escHtml: escHtml };
+  /* ---------- 화면에 보이는 모든 중국어에 병음 ----------
+     발음이 미리 들어 있지 않은 중국어(이름·출처·직접 넣은 글 등)에 병음을 붙인다. 입력 칸은 붙일 수 없다. */
+  var pyLoad = null, PY_SKIP = 'ruby,rt,script,style,textarea,input,title,[data-nopy],[lang|="ja"]';
+  function pinyinLoad() {
+    if (window.pinyinPro) return Promise.resolve();
+    if (!pyLoad) pyLoad = new Promise(function (res, rej) {
+      var s = document.createElement('script'); s.src = 'https://cdn.jsdelivr.net/npm/pinyin-pro@3.19.6/dist/index.js'; s.crossOrigin = 'anonymous';
+      s.onload = function () { res(); }; s.onerror = function () { s.remove(); pyLoad = null; rej(new Error('pinyin')); }; document.head.appendChild(s);
+    });
+    return pyLoad;
+  }
+  /* 가나가 있으면 일본어, 한글 속 한자 서너 자 미만은 우리말 한자 표기로 보고 건너뛴다 */
+  function chineseNodes(root) {
+    var out = [], w = (root.ownerDocument || root).createTreeWalker(root, 4), n;
+    while ((n = w.nextNode())) {
+      var t = n.nodeValue, el = n.parentElement;
+      if (!el || !/\p{Script=Han}/u.test(t) || /[\p{Script=Hiragana}\p{Script=Katakana}]/u.test(t) || t.trim() === '日本語' || el.closest(PY_SKIP)) continue;
+      var zh = el.closest('[lang]');
+      if (/\p{Script=Hangul}/u.test(t) && !(zh && /^zh/.test(zh.lang)) && t.match(/\p{Script=Han}/gu).length < 4) continue;
+      out.push(n);
+    }
+    return out;
+  }
+  function pinyinIn(root) {
+    chineseNodes(root).forEach(function (n) {
+      var doc = n.ownerDocument, el = n.parentElement, parts = window.pinyinPro.pinyin(n.nodeValue, { type: 'all' });
+      if (el.tagName === 'OPTION') {
+        /* 선택 목록에는 위첨자를 넣을 수 없어 괄호로 붙인다. value가 없으면 선택값이 바뀌므로 둔다. */
+        if (el.hasAttribute('value')) { el.setAttribute('data-nopy', ''); el.textContent = n.nodeValue + ' (' + parts.filter(function (c) { return c.isZh; }).map(function (c) { return c.pinyin; }).join(' ') + ')'; }
+        return;
+      }
+      var span = doc.createElement('span'), plain = ''; span.setAttribute('data-nopy', '');
+      function flush() { if (plain) span.appendChild(doc.createTextNode(plain)); plain = ''; }
+      parts.forEach(function (c) {
+        if (!c.isZh) { plain += c.origin; return; }
+        flush();
+        var r = doc.createElement('ruby'), rt = doc.createElement('rt'); r.textContent = c.origin; rt.textContent = c.pinyin; r.appendChild(rt); span.appendChild(r);
+      });
+      flush(); n.replaceWith(span);
+    });
+  }
+  if (typeof MutationObserver !== 'undefined' && typeof document !== 'undefined' && document.documentElement) {
+    var pyWait = false;
+    var pyRun = function () {
+      pyWait = false;
+      if (document.body && chineseNodes(document.body).length) pinyinLoad().then(function () { pinyinIn(document.body); }, function () { });
+    };
+    var pyAsk = function () { if (!pyWait) { pyWait = true; setTimeout(pyRun, 30); } };
+    new MutationObserver(pyAsk).observe(document.documentElement, { childList: true, subtree: true, characterData: true });
+    pyAsk();
+  }
+  window.QBSPlayer = { pinyinLoad: pinyinLoad, pinyinIn: pinyinIn, LEVELS: LEVELS, TYPES: TYPES, validateFollow: validateFollow, parseLoose: parseLoose, LANGS: LANGS, collectBlocks: collectBlocks, stripLeader: stripLeader, hasLeaderData: hasLeaderData, buildHtml: buildHtml, fileName: fileName, parseAnnot: parseAnnot, annotValid: annotValid, validateBook: validateBook, escHtml: escHtml };
 
   var dataEl = document.getElementById('qbs-data');
   if (!dataEl) return;
@@ -251,6 +302,7 @@
       d.className += ' has-ruby'; pronShown = true;
       parseAnnot(rd.annot).forEach(function (s) { d.appendChild(s[1] ? h('ruby', null, s[0], h('rt', { text: s[1] })) : document.createTextNode(s[0])); });
     } else d.textContent = text;
+    if (!state.pron) d.setAttribute('data-nopy', '');
     if (state.pron && ja && rd && rd.romanization && (state.jaMode !== 'furi' || !annotValid(rd.annot, text))) { d.appendChild(h('span', { class: 'romaji', lang: 'ja-Latn', text: rd.romanization })); pronShown = true; }
     return d;
   }
@@ -1024,7 +1076,7 @@
     closeModal();
     if (lang === srcLang()) { state.view = 'orig'; render(true); return; }
     var src = collectBlocks(book, { leader: canLeader, lessonIndex: state.lesson }); if (book.title) src.title = book.title;
-    /* 붙여 넣은 성경 본문은 번역 서비스로 보내지 않는다 */
+    /* 교재에 넣은 성경 본문은 번역 서비스로 보내지 않는다 */
     book.lessons.forEach(function (L) { (L.passages || []).forEach(function (p, i) { if (p.pasted) delete src[L.id + '.p' + i]; }); });
     var have = getT(lang) || { blocks: {} }, keys = Object.keys(src).filter(function (k) { return !have.blocks[k]; });
     function show() { state.tlang = lang; state.pron = true; if (state.view === 'orig') state.view = 'both'; return withPinyin(lang).then(function () { return withFurigana(lang); }).then(function () { trBusy = false; render(true); }); }

@@ -72,7 +72,7 @@
   };
 
   /* ---------- 플레이어 템플릿 ---------- */
-  var assets = null, ASSET_V = '20261208f'; // 새 버전을 올릴 때 index.html의 ?v= 값과 함께 바꾼다(브라우저 캐시 방지)
+  var assets = null, ASSET_V = '20261208j'; // 새 버전을 올릴 때 index.html의 ?v= 값과 함께 바꾼다(브라우저 캐시 방지)
   function playerAssets() {
     if (!assets) assets = Promise.all(['player/player.css', 'player/player.js'].map(function (u) { return fetch(u + '?v=' + ASSET_V).then(function (r) { if (!r.ok) throw new Error(u); return r.text(); }); }))
       .then(function (a) { return { css: a[0], js: a[1] }; })
@@ -112,7 +112,7 @@
   /* ---------- 상태 ---------- */
   var tab = 'home', more = false, books = [], docs = [];
   var W = newWizard();
-  function newWizard() { return { files: [], doc: null, starts: {}, busy: false, ctrl: null, prog: null, error: '', encoding: 'auto', skip: {}, passages: {}, passagesZh: {}, meta: { title: '', audience: '장년 소그룹', pattern: '장년 소그룹', showAnswers: true, minutes: 60, people: '4~7명', version: '' }, aiErrors: [], aiWarnings: [], aiRaw: '', preview: false, method: '', result: null, openBlocks: false }; }
+  function newWizard() { return { files: [], doc: null, starts: {}, busy: false, ctrl: null, prog: null, error: '', encoding: 'auto', skip: {}, meta: { title: '', audience: '장년 소그룹', pattern: '장년 소그룹', showAnswers: true, minutes: 60, people: '4~7명', version: '' }, aiErrors: [], aiWarnings: [], aiRaw: '', preview: false, method: '', result: null, openBlocks: false }; }
   function refresh() {
     return Promise.all([store.all('books'), store.all('docs')]).then(function (r) {
       books = r[0].sort(function (a, b) { return (b.createdAt || '').localeCompare(a.createdAt || ''); }); docs = r[1];
@@ -438,8 +438,8 @@
       installUi()));
   }
   function viewNew() {
-    if (W.result) return stepResult();
-    stepFile(); if (W.doc) { stepPreview(); stepMeta(); stepGenerate(); }
+    if (W.result) { stepResult(); if (W.doc) stepTrace(); return; }
+    stepFile(); if (W.doc) { stepPreview(); stepTrace(); stepMeta(); stepGenerate(); }
   }
   function saveDoc() { return Promise.resolve(); } // 추출 결과는 화면에만 두고 따로 저장하지 않는다
   function progressUi() {
@@ -539,38 +539,63 @@
     draw();
     root.appendChild(sec);
   }
+  /* 원본 반영 내역: 첨부한 원본의 어느 부분이 교재 어디에 어떻게 들어가는지 */
+  var HOW = { title: '과의 제목이 되고, 1~4단계 질문에 들어갑니다.', ref: '과의 읽을 말씀과 질문에 들어갑니다. 앞의 3곳은 성경 본문을 함께 넣습니다.', quote: '따옴표로 묶인 글을 본문 보기·암송에 그대로 옮깁니다.', ask: '4단계 꼬리 질문으로 옮깁니다.', summary: '학습을 마친 뒤 보이는 마무리 해설과 인도자용 해설에 발췌합니다.', leader: '인도자용 해설에만 발췌합니다.' };
+  function drawTrace(box) {
+    box.textContent = '';
+    var all = srcLessons(), on = all.filter(function (s, i) { return !W.skip[i]; }), built = on.length ? C.ruleBook(meta(), on, []).lessons : [];
+    var excluded = W.doc.excluded || {}, k = 0;
+    add(box, h('div', { class: 'meta', text: '1~4단계 핵심 질문, 꼬리 질문 틀, 힌트는 앱이 준비한 문장에 과 제목과 장절만 넣은 것입니다. 색 표시가 없는 줄은 교재에 넣지 않습니다.' }));
+    all.forEach(function (src, i) {
+      var name = (all.length > 1 ? (i + 1) + '. ' : '') + src.title;
+      if (W.skip[i]) { add(box, h('div', { class: 'note', text: name + ' — 변환 범위에서 뺐으므로 반영하지 않습니다.' })); return; }
+      var L = built[k++], lines = C.traceLines(src, L), used = lines.filter(function (l) { return l.tags.length; }).length;
+      var items = Object.keys(C.USES).map(function (tag) {
+        var hit = lines.filter(function (l) { return l.tags.indexOf(tag) >= 0; });
+        return hit.length ? h('li', null, h('span', { class: 'use u-' + tag, text: C.USES[tag] }), ' 원문 ' + hit.length + '줄 — ' + HOW[tag]) : null;
+      });
+      add(box, h('details', { class: 'expect trace', open: all.length === 1 }, h('summary', { text: name + ' — 원문 ' + lines.length + '줄 중 ' + used + '줄 반영' }),
+        h('ul', null, items),
+        h('div', { class: 'src' }, lines.map(function (l) {
+          return h('p', { class: l.tags.length ? 'u-' + l.tags[0] : 'off' }, l.tags.map(function (t) { return h('span', { class: 'use u-' + t, text: C.USES[t] }); }), l.text);
+        }))));
+    });
+    var names = Object.keys(excluded);
+    if (names.length) add(box, h('details', { class: 'expect trace' }, h('summary', { text: '제외한 원문: ' + names.join(', ') }),
+      h('div', { class: 'src' }, names.map(function (n) { return [h('p', null, h('b', { text: n })), excluded[n].map(function (t) { return h('p', { class: 'off', text: t }); })]; }))));
+  }
+  function stepTrace() {
+    var box = h('div', { 'data-trace': '1' }); drawTrace(box);
+    add(root, h('section', { class: 'step' }, h('h2', { text: '원본 반영 내역' }), box));
+  }
   function srcLessons() { return C.splitLessons(W.doc, W.starts); }
   function chosen() { return srcLessons().filter(function (L, i) { return !W.skip[i]; }); }
-  function updExpect() { var box = root.querySelector('[data-expect]'); if (box) drawExpect(box); }
-  /* 과마다 성경 본문을 직접 붙여 넣는 칸 (앱에는 성경 본문이 들어 있지 않다) */
-  function passageFields(ls) {
-    var list = ls.map(function (L, i) {
-      function box(store, label, hint) {
-        var ta = h('textarea', { class: 'sm', value: store[i] || '', placeholder: hint });
-        ta.addEventListener('input', function () { store[i] = ta.value; });
-        return field((ls.length > 1 ? (i + 1) + '과 ' : '') + label + (L.references.length ? ' — ' + L.references[0] : ''), ta);
-      }
-      return [box(W.passages, '성경 본문 붙여넣기 (개역개정 등, 선택)', '예: 21 그 때에 베드로가 나아와 이르되 …'),
-        box(W.passagesZh, '중국어 본문 붙여넣기 (当代译本 등, 선택 · 병음 자동)', '중국어 본문을 붙여 넣으세요')];
-    });
-    var note = h('div', { class: 'meta', text: '붙여 넣은 본문은 만든 교재 파일에만 들어가며 번역 서비스로 보내지 않습니다. 개역개정(대한성서공회)·当代译本(Biblica)의 이용 범위는 각 저작권자의 기준을 확인해 주세요.' });
-    return ls.length > 1 ? h('details', null, h('summary', { text: '성경 본문 붙여넣기 (선택)' }), list, note) : [list, note];
-  }
-  /* 붙여 넣은 본문(우리말, 중국어)을 만든 교재의 해당 과 맨 앞에 넣는다. 알릴 말을 돌려준다. */
+  function updExpect() { var box = root.querySelector('[data-expect]'); if (box) drawExpect(box); var t = root.querySelector('[data-trace]'); if (t) drawTrace(t); }
+  /* 과의 읽을 말씀(최대 3곳)에 맞는 성경 본문을 교재에 넣는다. 알릴 말을 돌려준다. */
   function addPassages(book) {
-    var at = srcLessons().map(function (L, i) { return i; }).filter(function (i) { return !W.skip[i]; }), notes = [];
-    return Promise.all(book.lessons.map(function (L, n) {
-      var ko = String(W.passages[at[n]] || '').trim(), zh = String(W.passagesZh[at[n]] || '').trim(), ref = (L.references || [])[0] || '', list = [];
-      if (ko) list.push({ ref: ref, text: ko, version: W.meta.version || '개역개정', pasted: true });
-      if (!zh) { if (list.length) L.passages = list.concat(L.passages || []); return null; }
-      return window.QBSTranslate.pinyin(zh).catch(function () { notes.push('중국어 병음 표기 실패'); return { text: zh, annot: '' }; }).then(function (r) {
-        var key = L.id + '.p' + list.length;
-        list.push({ ref: ref, text: r.text, version: '当代译本', pasted: true });
+    var notes = [], noKo = false, unknown = [];
+    return book.lessons.reduce(function (p, L) {
+      var list = [], blocks = [];
+      return (L.references || []).slice(0, 3).reduce(function (q, ref) {
+        return q.then(function () { return window.QBSBible.passage(ref); }).then(function (r) {
+          if (!r || (!r.ko && !r.zh)) { unknown.push(ref); return; }
+          if (r.ko) list.push({ ref: ref, text: r.ko.text, version: '개역개정 (대한성서공회)', pasted: true }); else noKo = true;
+          if (r.zh) { blocks.push({ i: list.length, annot: r.zh.annot }); list.push({ ref: ref, text: r.zh.text, version: r.zh.version, pasted: true }); }
+        }, function () { unknown.push(ref); });
+      }, p).then(function () {
+        if (!list.length) return;
         L.passages = list.concat(L.passages || []);
-        book.blockLang = book.blockLang || {}; book.blockLang[key] = 'zh-Hans';
-        if (r.annot) { book.readings = book.readings || {}; book.readings[key] = { annot: r.annot, romanization: '', reviewStatus: 'auto' }; }
+        blocks.forEach(function (x) {
+          var key = L.id + '.p' + x.i;
+          book.blockLang = book.blockLang || {}; book.blockLang[key] = 'zh-Hans';
+          book.readings = book.readings || {}; book.readings[key] = { annot: x.annot, romanization: '', reviewStatus: 'auto' };
+        });
       });
-    })).then(function () { return notes; });
+    }, Promise.resolve()).then(function () {
+      if (noKo) notes.push('개역개정 파일이 없어 우리말 본문은 넣지 않았습니다');
+      if (unknown.length) notes.push('본문을 찾지 못한 장절: ' + unknown.join(', '));
+      return notes;
+    });
   }
   function stepMeta() {
     var m = W.meta, ls = srcLessons(), pd = h('div', { class: 'meta' });
@@ -590,7 +615,7 @@
       field('시간', bind(select([[30, '30분'], [60, '60분'], [90, '90분']], m.minutes), 'minutes', true)),
       field('인원', bind(h('input', { type: 'text', value: m.people }), 'people')),
       field('성경 번역본 (모르면 비워 둠)', bind(h('input', { type: 'text', value: m.version, placeholder: '예: 개역개정' }), 'version')),
-      passageFields(ls),
+      window.QBSBible.box(h),
       window.QBSTranslate.picker(h),
       ls.length > 1 ? [h('label', { text: '변환 범위 (' + ls.length + '개 과)' }),
         ls.map(function (L, i) { var c = h('input', { type: 'checkbox', checked: !W.skip[i], onchange: function () { W.skip[i] = !c.checked; updExpect(); } }); return h('label', { class: 'chk' }, c, (i + 1) + '. ' + L.title + (L.references.length ? ' — ' + L.references.slice(0, 2).join(', ') : ' — 장절 미확인')); })] : null));

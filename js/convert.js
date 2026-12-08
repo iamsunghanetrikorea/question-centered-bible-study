@@ -21,7 +21,7 @@
      구역 제목 줄("• … – Welcome/Worship/Word/Work/Witness")을 기준으로 나누며, 그런 줄이 없으면 문서를 그대로 둔다. */
   function focusSharing(doc) {
     var SEC = /^\s*[•·∙▪■◆●○*-]?\s*(.{2,40}?)\s*[-–—]\s*(Welcome|Worship|Word|Works?|Witness)\s*$/i;
-    var KEEP = /나눔과\s*적용/, any = false, cur = null, out = [], dropped = {};
+    var KEEP = /나눔과\s*적용/, any = false, cur = null, out = [], dropped = {}, excluded = {};
     function isKeep(m) { return KEEP.test(m[1]) || /^word$/i.test(m[2]); }
     doc.blocks.forEach(function (b) { blockText(b).split('\n').forEach(function (l) { var m = SEC.exec(l); if (m && isKeep(m)) any = true; }); });
     if (!any) return doc;
@@ -31,13 +31,14 @@
         var m = SEC.exec(l);
         if (m) { cur = isKeep(m) ? 'keep' : m[1].trim(); if (cur !== 'keep') dropped[cur] = true; return; }
         if (cur === 'keep') kept.push(l);
+        else if (l.trim()) { var n = cur || '머리 부분'; (excluded[n] = excluded[n] || []).push(l.trim()); }
       });
       var text = kept.join('\n').trim();
       if (text) out.push(Object.assign({}, b, { text: text, edited: undefined }));
     });
     if (!out.length) return doc;
     var names = Object.keys(dropped);
-    return Object.assign({}, doc, { blocks: out, warnings: (doc.warnings || []).concat(['목장 나눔지로 보여 "나눔과 적용" 부분만 반영했습니다.' + (names.length ? ' 제외한 부분: ' + names.join(', ') : '')]) });
+    return Object.assign({}, doc, { blocks: out, excluded: excluded, warnings: (doc.warnings || []).concat(['목장 나눔지로 보여 "나눔과 적용" 부분만 반영했습니다.' + (names.length ? ' 제외한 부분: ' + names.join(', ') : '')]) });
   }
   function splitLessons(doc, starts) {
     var blocks = doc.blocks.filter(function (b) { return blockText(b).trim(); }), lessons = [], cur = null;
@@ -58,6 +59,37 @@
       L.loc = first.location + (L.blocks.length > 1 ? ' ~ ' + L.blocks[L.blocks.length - 1].location : '');
     });
     return lessons;
+  }
+
+  /* 원본의 어느 줄이 과의 어디에 쓰였는지 찾는다. 만들어진 과에 실제로 담긴 글을 원문과 대조한다.
+     돌려주는 값: [{ text: 줄, tags: [쓰임] }] */
+  var USES = { title: '과 제목', ref: '읽을 말씀', quote: '인용 본문', ask: '원본 질문', summary: '마무리 해설', leader: '인도자 해설' };
+  function traceLines(src, L) {
+    var lines = [], all = '';
+    function norm(s) { return String(s || '').replace(/\s+/g, ''); }
+    src.blocks.forEach(function (b) {
+      blockText(b).split('\n').forEach(function (t) {
+        if (!t.trim()) return;
+        var from = all.length; all += norm(t);
+        lines.push({ text: t.trim(), from: from, to: all.length, tags: [] });
+      });
+    });
+    function mark(piece, tag, every) {
+      var x = norm(piece); if (!x) return;
+      for (var at = all.indexOf(x); at >= 0; at = every ? all.indexOf(x, at + x.length) : -1) {
+        lines.forEach(function (l) { if (l.from < at + x.length && l.to > at && l.tags.indexOf(tag) < 0) l.tags.push(tag); });
+      }
+    }
+    mark(L.title.replace(/…$/, ''), 'title');
+    L.references.forEach(function (r) { mark(r, 'ref', true); });
+    (L.passages || []).forEach(function (p) { mark(p.text, 'quote'); });
+    L.stages[3].followUps.forEach(function (f) { if (f.type === '원본 교재 질문') mark(f.question, 'ask'); });
+    var sum = norm(L.closing.summary), ctx = norm((L.leader || {}).context);
+    src.blocks.forEach(function (b) {
+      var x = norm(blockText(b)); if (b.kind !== 'paragraph' || blockText(b).length <= 80) return;
+      if (sum.indexOf(x) >= 0) mark(blockText(b), 'summary'); else if (ctx.indexOf(x) >= 0) mark(blockText(b), 'leader');
+    });
+    return lines;
   }
 
   var FU = [['추상적', '그 의미가 본문의 어느 말이나 행동에 나타나나요?'], ['피상적', '그 장면 바로 앞에는 어떤 내용이 있었나요?'], ['통념 중심', '본문에서도 그 기준이 그대로 적용되나요?'], ['단정적', '본문 속 다른 사람의 입장에서는 어떻게 보일까요?'], ['핵심에 근접', '어떤 구절이 그 판단을 뒷받침하나요?']];
@@ -340,5 +372,5 @@
     return b;
   }
 
-  window.QBSConvert = { focusSharing: focusSharing, PATTERNS: PATTERNS, findRefs: findRefs, autoStarts: autoStarts, splitLessons: splitLessons, ruleBook: ruleBook, aiPrompt: aiPrompt, importAi: importAi, makeBook: makeBook, trPrompt: trPrompt, importTranslation: importTranslation, addPinyin: addPinyin, sampleBook: sampleBook, parseJson: parseJson };
+  window.QBSConvert = { traceLines: traceLines, USES: USES, focusSharing: focusSharing, PATTERNS: PATTERNS, findRefs: findRefs, autoStarts: autoStarts, splitLessons: splitLessons, ruleBook: ruleBook, aiPrompt: aiPrompt, importAi: importAi, makeBook: makeBook, trPrompt: trPrompt, importTranslation: importTranslation, addPinyin: addPinyin, sampleBook: sampleBook, parseJson: parseJson };
 })();

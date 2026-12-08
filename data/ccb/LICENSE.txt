@@ -1,0 +1,6 @@
+Chinese Contemporary Bible (Simplified) — Biblica® 圣经当代译本开放资源 (OCCB)
+CC BY-SA 4.0 · copyright © 1979,2005,2007,2011,2022 Biblica, Inc. (Biblica® 圣经当代译本开放资源)
+Source: eBible.org (cmncbs, 2025-05-01) — https://ebible.org/bible/details.php?id=cmncbs
+License: Creative Commons Attribution-ShareAlike 4.0 — https://creativecommons.org/licenses/by-sa/4.0/
+Changes: split into one file per book. Pinyin was added automatically (pinyin-pro) and is not part of the original text.
+The files in this folder are shared under the same CC BY-SA 4.0 license.
