@@ -72,7 +72,7 @@
   };
 
   /* ---------- 플레이어 템플릿 ---------- */
-  var assets = null, ASSET_V = '20261208c'; // 새 버전을 올릴 때 index.html의 ?v= 값과 함께 바꾼다(브라우저 캐시 방지)
+  var assets = null, ASSET_V = '20261208d'; // 새 버전을 올릴 때 index.html의 ?v= 값과 함께 바꾼다(브라우저 캐시 방지)
   function playerAssets() {
     if (!assets) assets = Promise.all(['player/player.css', 'player/player.js'].map(function (u) { return fetch(u + '?v=' + ASSET_V).then(function (r) { if (!r.ok) throw new Error(u); return r.text(); }); }))
       .then(function (a) { return { css: a[0], js: a[1] }; })
@@ -269,15 +269,13 @@
       if (!window.confirm('기도제목 내용을 온라인 자동 번역(Google 번역)으로 보내 번역합니다. 개인적인 내용이 들어 있을 수 있습니다. 계속할까요?')) return Promise.resolve(false);
       prayTrOk = true;
     }
-    var done = 0, bad = 0;
-    say('번역 중… 0/' + items.length);
-    return items.reduce(function (p, it) {
-      return p.then(function () {
-        return fetch('https://translate.googleapis.com/translate_a/single?client=gtx&dt=t&sl=ko&tl=' + tl, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' }, body: 'q=' + encodeURIComponent(it.ko) })
-          .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
-          .then(function (j) { it.tr = (j[0] || []).map(function (x) { return x[0] || ''; }).join('').trim(); done++; say('번역 중… ' + done + '/' + items.length); }, function () { bad++; });
-      });
-    }, Promise.resolve()).then(function () { say(bad ? '⚠️ ' + bad + '개는 번역하지 못했습니다. 인터넷 연결을 확인해 주세요.' : '✅ 번역을 넣었습니다. "저장"을 누르면 반영됩니다.'); return done > 0; });
+    say('번역 중…');
+    return window.QBSTranslate.texts(items.map(function (it) { return it.ko; }), tl, function (n, total) { say('번역 중… ' + n + '/' + total); }).then(function (map) {
+      var bad = 0, done = 0;
+      items.forEach(function (it) { if (map[it.ko]) { it.tr = map[it.ko].replace(/\n/g, ' '); done++; } else bad++; });
+      say(bad ? '⚠️ ' + bad + '개는 번역하지 못했습니다. 인터넷 연결을 확인해 주세요.' : '✅ 번역을 넣었습니다. "저장"을 누르면 반영됩니다.');
+      return done > 0;
+    });
   }
   function prayEditor(d) {
     var ta = h('textarea', { class: 'prayta', spellcheck: 'false', placeholder: prayTitle() + '\n\n홍길동\n - 가족의 건강을 위해\n - 새 직장에 잘 적응하도록\n\n김은혜\n - 말씀과 기도 생활을 꾸준히 하도록', value: d.people.length ? prayText(d) : '' });
@@ -416,8 +414,11 @@
       n.id = b.id; n.lessons.forEach(function (L, i) { L.id = 'L' + (i + 1); });
       var oldB = P.collectBlocks(b, { leader: true }), newB = P.collectBlocks(n, { leader: true }), stale = 0;
       Object.keys(n.translations || {}).forEach(function (l) { var t = n.translations[l]; Object.keys(t.blocks || {}).forEach(function (k) { if (oldB[k] !== newB[k]) { delete t.blocks[k]; if (t.readings) delete t.readings[k]; stale++; } }); });
-      n.version_id = (b.version_id || 1) + 1; if (n.draftKind === 'rule') n.draftKind = 'rule';
-      store.put('books', n).then(function () { document.querySelector('.modal').remove(); toast('저장했습니다.' + (stale ? ' 원문이 바뀐 블록의 번역·발음 ' + stale + '개를 지웠습니다. 다시 번역해 주세요.' : '')); refresh(); });
+      n.version_id = (b.version_id || 1) + 1;
+      var langs = Object.keys(n.translations || {}), again = stale && langs.length && window.confirm('바뀐 문장을 다시 번역해 넣을까요? (Google 번역으로 보냅니다)');
+      (again ? translateBook(n, langs, say) : Promise.resolve([])).then(function (notes) {
+        return store.put('books', n).then(function () { document.querySelector('.modal').remove(); toast('저장했습니다.' + (notes.length ? ' ' + notes.join(', ') : '')); refresh(); });
+      }).catch(fail);
     }
     add(body, [status, h('div', { class: 'row' }, btn('저장', function () { commit(d); }, 'primary'))]);
     modal('교재 편집', body);
@@ -559,11 +560,41 @@
       field('시간', bind(select([[30, '30분'], [60, '60분'], [90, '90분']], m.minutes), 'minutes', true)),
       field('인원', bind(h('input', { type: 'text', value: m.people }), 'people')),
       field('성경 번역본 (모르면 비워 둠)', bind(h('input', { type: 'text', value: m.version, placeholder: '예: 개역개정' }), 'version')),
+      window.QBSTranslate.picker(h),
       ls.length > 1 ? [h('label', { text: '변환 범위 (' + ls.length + '개 과)' }),
         ls.map(function (L, i) { var c = h('input', { type: 'checkbox', checked: !W.skip[i], onchange: function () { W.skip[i] = !c.checked; updExpect(); } }); return h('label', { class: 'chk' }, c, (i + 1) + '. ' + L.title + (L.references.length ? ' — ' + L.references.slice(0, 2).join(', ') : ' — 장절 미확인')); })] : null));
   }
   function meta() { return Object.assign({}, W.meta, { title: W.meta.title || W.doc.name, sourceName: W.doc.name }); }
   function finish(book) { return store.put('books', book).then(function () { W.result = book; return refresh(); }).then(function () { window.scrollTo(0, 0); toast('교재를 만들어 "자료집"에 저장했습니다.'); }); }
+  /* 고른 언어를 번역해 교재에 넣는다. 이미 번역된 문장은 건너뛴다. 알릴 말을 돌려준다. */
+  function translateBook(book, langs, say) {
+    var T = window.QBSTranslate, all = P.collectBlocks(book, { leader: true }), notes = [];
+    book.translations = book.translations || {};
+    return langs.reduce(function (p, l) {
+      return p.then(function () {
+        var old = book.translations[l] || { kind: 'machine', blocks: {}, readings: {} }, need = {};
+        Object.keys(all).forEach(function (k) { if (!old.blocks[k]) need[k] = all[k]; });
+        if (!Object.keys(need).length) return;
+        return T.many(need, [l], say).then(function (r) {
+          notes = notes.concat(r.notes);
+          if (!r.done[l]) return;
+          old.readings = old.readings || {};
+          Object.assign(old.blocks, r.done[l].blocks); Object.assign(old.readings, r.done[l].readings);
+          book.translations[l] = old;
+        });
+      });
+    }, Promise.resolve()).then(function () { return notes; });
+  }
+  function makeBook() {
+    var T = window.QBSTranslate, book = C.ruleBook(meta(), chosen(), W.doc.warnings), langs = T.chosen();
+    if (!langs.length || !T.agree()) { finish(book); return; }
+    var status = h('div', { class: 'card', role: 'status', text: '번역 준비 중…' }), pick = root.querySelector('.row.pick');
+    W.busy = true; if (pick) { pick.querySelector('button').disabled = true; pick.parentNode.insertBefore(status, pick); status.scrollIntoView({ block: 'center' }); }
+    translateBook(book, langs, function (t) { status.textContent = t; }).then(function (notes) {
+      W.busy = false;
+      return finish(book).then(function () { if (notes.length) toast('교재는 만들었습니다. ' + notes.join(', ')); });
+    }).catch(function (e) { W.busy = false; render(); fail(e); });
+  }
   /* 예상 결과: 현재 설정으로 만든 규칙 기반 초안을 그대로 보여 준다(B 방식의 실제 결과와 같다) */
   function drawExpect(box) {
     box.textContent = '';
@@ -586,7 +617,7 @@
     add(sec, [h('h3', { text: '예상 결과' }), box,
       h('div', { class: 'meta', text: '확인했으면 아래 버튼을 누르세요. 위 내용 그대로 교재가 만들어집니다.' }),
       W.files.length ? h('div', { class: 'row' }, btn('다시 분석', analyze)) : null,
-      h('div', { class: 'row pick' }, btn('최종 만들기', function () { if (need()) return; finish(C.ruleBook(meta(), chosen(), W.doc.warnings)); }, 'primary'))]);
+      h('div', { class: 'row pick' }, btn('최종 만들기', function () { if (need() || W.busy) return; makeBook(); }, 'primary'))]);
   }
   /* 파일 공유(외부공유): 기기의 공유 메뉴로 HTML 파일을 넘긴다 */
   function shareFile(b, variant, say) {

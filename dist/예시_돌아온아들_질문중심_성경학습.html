@@ -1155,8 +1155,10 @@ mark.miss{background:var(--warn-bg);color:var(--warn);border-radius:.2rem;paddin
   function trDialog() {
     var body = h('div');
     var src = h('select', { id: 'trs' }, h('option', { value: 'auto', text: T('auto') + ' (' + (LANGS[book.lang || 'ko'] || book.lang) + ')' }), Object.keys(LANGS).map(function (l) { return h('option', { value: l, text: LANGS[l] }); }));
-    var tgt = h('select', { id: 'trt' }, Object.keys(LANGS).map(function (l) { return h('option', { value: l, text: LANGS[l] }); }));
-    src.value = state.slang; tgt.value = state.tlang;
+    var have = Object.keys(book.translations || {}).filter(function (l) { return LANGS[l]; });
+    var order = have.concat(Object.keys(LANGS).filter(function (l) { return have.indexOf(l) < 0; }));
+    var tgt = h('select', { id: 'trt' }, order.map(function (l) { return h('option', { value: l, text: LANGS[l] + (have.indexOf(l) >= 0 ? ' ✓' : '') }); }));
+    src.value = state.slang; tgt.value = have.length && have.indexOf(state.tlang) < 0 ? have[0] : state.tlang;
     add(body, [h('label', { for: 'trs', text: T('srcLang') }), src, h('label', { for: 'trt', text: T('tgtLang') }), tgt,
       h('div', { class: 'row' }, btn(T('doTr'), function () { state.slang = src.value; translateTo(tgt.value); }, 'primary'),
         state.view !== 'orig' ? btn(T('orig'), function () { state.view = 'orig'; closeModal(); render(true); }) : null)]);
