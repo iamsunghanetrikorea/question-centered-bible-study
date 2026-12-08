@@ -96,3 +96,15 @@ nav.appnav{position:fixed;left:0;right:0;bottom:0;z-index:40}
 .praycard p{padding:.6rem .9rem;margin:0}
 .prayed .prayta{display:block;width:100%;box-sizing:border-box;height:46vh;margin-top:.5rem;font-size:16px;line-height:1.5}
 .prayed .row.three select{flex:1;min-width:0}
+.one h3{margin:1.1rem 0 .4rem;font-size:1.05rem}
+.one-modes{display:grid;grid-template-columns:repeat(3,1fr);gap:.35rem}
+.one-modes button{min-width:0;padding-left:.2rem;padding-right:.2rem;white-space:nowrap;min-height:44px}
+.one-ta{display:block;width:100%;box-sizing:border-box;min-height:7rem;margin-top:.5rem;font-size:16px;line-height:1.5}
+.one-ta.big{min-height:12rem}
+.one input[type=text]{width:100%;box-sizing:border-box}
+.one-item{display:flex;align-items:center;gap:.5rem;margin-top:.45rem;border:1px solid var(--line);border-radius:.6rem;padding:.35rem .5rem;background:var(--card);flex-wrap:wrap}
+.one-item .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.one-item .th{width:3.2rem;height:3.2rem;overflow:hidden;display:flex;align-items:center;justify-content:center;flex:none}
+.one-item .th img{max-width:100%;max-height:100%}
+.one-item .ops{display:flex;gap:.25rem}
+.one-item button{min-height:44px;min-width:44px;padding:0 .4rem}

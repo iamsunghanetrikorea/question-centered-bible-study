@@ -72,7 +72,7 @@
   };
 
   /* ---------- 플레이어 템플릿 ---------- */
-  var assets = null, ASSET_V = '20261207u'; // 새 버전을 올릴 때 index.html의 ?v= 값과 함께 바꾼다(브라우저 캐시 방지)
+  var assets = null, ASSET_V = '20261208a'; // 새 버전을 올릴 때 index.html의 ?v= 값과 함께 바꾼다(브라우저 캐시 방지)
   function playerAssets() {
     if (!assets) assets = Promise.all(['player/player.css', 'player/player.js'].map(function (u) { return fetch(u + '?v=' + ASSET_V).then(function (r) { if (!r.ok) throw new Error(u); return r.text(); }); }))
       .then(function (a) { return { css: a[0], js: a[1] }; })
@@ -137,9 +137,9 @@
       h('span', { class: 'meta', text: '기존 성경공부 교재를 4단계 질문 중심 자료로 바꾸고, 모바일 HTML로 학습·공유합니다.' })));
     if (open) add(root, h('div', { class: 'tabs', role: 'tablist' }, [['lib', '자료집'], ['help', '안내']].map(function (t) { return h('button', { type: 'button', role: 'tab', 'aria-selected': tab === t[0] ? 'true' : 'false', class: tab === t[0] ? 'on' : '', text: t[1], onclick: function () { tab = t[0]; render(); window.scrollTo(0, 0); } }); })));
     if (!idbOk) add(root, h('div', { class: 'note', text: '이 브라우저에서는 저장소(IndexedDB)를 사용할 수 없습니다. 교재는 이 화면을 닫으면 사라지니 HTML로 내려받아 보관하세요.' }));
-    ({ lib: viewLib, new: viewNew, help: viewHelp, pray: viewPray })[tab]();
-    add(root, h('nav', { class: 'bot appnav', 'aria-label': '주 메뉴' }, [['home', '홈'], ['book', '자료집'], ['pray', '기도제목']].map(function (t) {
-      var on = (t[0] === 'home' && tab === 'new') || (t[0] === 'book' && tab === 'lib') || (t[0] === 'pray' && tab === 'pray');
+    ({ lib: viewLib, new: viewNew, help: viewHelp, pray: viewPray, one: viewOne })[tab]();
+    add(root, h('nav', { class: 'bot appnav', 'aria-label': '주 메뉴' }, [['home', '홈'], ['one', '일대일나눔'], ['book', '자료집'], ['pray', '기도제목']].map(function (t) {
+      var on = (t[0] === 'home' && tab === 'new') || (t[0] === 'one' && tab === 'one') || (t[0] === 'book' && tab === 'lib') || (t[0] === 'pray' && tab === 'pray');
       return h('button', { type: 'button', 'aria-current': on ? 'page' : null, text: t[1], onclick: function () { navGo(t[0]); } });
     })));
     window.scrollTo(0, y);
@@ -157,6 +157,7 @@
     if (W.busy) return;
     if (t === 'home') { tab = 'new'; more = false; render(); window.scrollTo(0, 0); return; }
     if (t === 'book') { tab = 'lib'; render(); window.scrollTo(0, 0); return; }
+    if (t === 'one') { tab = 'one'; more = false; render(); window.scrollTo(0, 0); return; }
     if (t === 'pray') { tab = 'pray'; more = false; render(); window.scrollTo(0, 0); return; }
     var b = curBook();
     if (!b) { tab = 'lib'; render(); window.scrollTo(0, 0); toast('먼저 교재를 만들거나 불러오세요.'); return; }
@@ -214,6 +215,13 @@
   function dateText(iso) {
     var d = iso ? new Date(iso) : null;
     return d && !isNaN(d) ? d.getFullYear() + '. ' + (d.getMonth() + 1) + '. ' + d.getDate() + '.' : '날짜 미확인';
+  }
+
+  /* ---------- 일대일나눔 (js/oneone.js) ---------- */
+  var oneView = null;
+  function viewOne() {
+    if (!oneView) oneView = window.QBSOne({ h: h, add: add, btn: btn, field: field, select: select, toast: toast, download: download, copyText: copyText, render: render });
+    oneView(root);
   }
 
   /* ---------- 기도제목 ---------- */
