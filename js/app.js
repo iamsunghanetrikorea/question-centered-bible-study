@@ -72,7 +72,7 @@
   };
 
   /* ---------- 플레이어 템플릿 ---------- */
-  var assets = null, ASSET_V = '20261208d'; // 새 버전을 올릴 때 index.html의 ?v= 값과 함께 바꾼다(브라우저 캐시 방지)
+  var assets = null, ASSET_V = '20261208e'; // 새 버전을 올릴 때 index.html의 ?v= 값과 함께 바꾼다(브라우저 캐시 방지)
   function playerAssets() {
     if (!assets) assets = Promise.all(['player/player.css', 'player/player.js'].map(function (u) { return fetch(u + '?v=' + ASSET_V).then(function (r) { if (!r.ok) throw new Error(u); return r.text(); }); }))
       .then(function (a) { return { css: a[0], js: a[1] }; })
@@ -112,7 +112,7 @@
   /* ---------- 상태 ---------- */
   var tab = 'home', more = false, books = [], docs = [];
   var W = newWizard();
-  function newWizard() { return { files: [], doc: null, starts: {}, busy: false, ctrl: null, prog: null, error: '', encoding: 'auto', skip: {}, meta: { title: '', audience: '장년 소그룹', pattern: '장년 소그룹', showAnswers: true, minutes: 60, people: '4~7명', version: '' }, aiErrors: [], aiWarnings: [], aiRaw: '', preview: false, method: '', result: null, openBlocks: false }; }
+  function newWizard() { return { files: [], doc: null, starts: {}, busy: false, ctrl: null, prog: null, error: '', encoding: 'auto', skip: {}, passages: {}, meta: { title: '', audience: '장년 소그룹', pattern: '장년 소그룹', showAnswers: true, minutes: 60, people: '4~7명', version: '' }, aiErrors: [], aiWarnings: [], aiRaw: '', preview: false, method: '', result: null, openBlocks: false }; }
   function refresh() {
     return Promise.all([store.all('books'), store.all('docs')]).then(function (r) {
       books = r[0].sort(function (a, b) { return (b.createdAt || '').localeCompare(a.createdAt || ''); }); docs = r[1];
@@ -542,6 +542,25 @@
   function srcLessons() { return C.splitLessons(W.doc, W.starts); }
   function chosen() { return srcLessons().filter(function (L, i) { return !W.skip[i]; }); }
   function updExpect() { var box = root.querySelector('[data-expect]'); if (box) drawExpect(box); }
+  /* 과마다 성경 본문을 직접 붙여 넣는 칸 (앱에는 성경 본문이 들어 있지 않다) */
+  function passageFields(ls) {
+    var list = ls.map(function (L, i) {
+      var ta = h('textarea', { class: 'sm', value: W.passages[i] || '', placeholder: '예: 21 그 때에 베드로가 나아와 이르되 …' });
+      ta.addEventListener('input', function () { W.passages[i] = ta.value; });
+      return field((ls.length > 1 ? (i + 1) + '과 ' : '') + '성경 본문 붙여넣기 (개역개정 등, 선택)' + (L.references.length ? ' — ' + L.references[0] : ''), ta);
+    });
+    var note = h('div', { class: 'meta', text: '붙여 넣은 본문은 만든 교재 파일에만 들어가며 번역 서비스로 보내지 않습니다. 개역개정의 이용 범위는 대한성서공회 기준을 확인해 주세요.' });
+    return ls.length > 1 ? h('details', null, h('summary', { text: '성경 본문 붙여넣기 (선택)' }), list, note) : [list, note];
+  }
+  /* 붙여 넣은 본문을 만든 교재의 해당 과 맨 앞에 넣는다 */
+  function addPassages(book) {
+    var at = srcLessons().map(function (L, i) { return i; }).filter(function (i) { return !W.skip[i]; });
+    book.lessons.forEach(function (L, n) {
+      var text = String(W.passages[at[n]] || '').trim(); if (!text) return;
+      L.passages = [{ ref: (L.references || [])[0] || '', text: text, version: W.meta.version || '개역개정', pasted: true }].concat(L.passages || []);
+    });
+    return book;
+  }
   function stepMeta() {
     var m = W.meta, ls = srcLessons(), pd = h('div', { class: 'meta' });
     function bind(el, key, num) { function set() { m[key] = num ? +el.value : el.value; } el.addEventListener('input', set); el.addEventListener('change', function () { set(); updExpect(); }); return el; }
@@ -560,6 +579,7 @@
       field('시간', bind(select([[30, '30분'], [60, '60분'], [90, '90분']], m.minutes), 'minutes', true)),
       field('인원', bind(h('input', { type: 'text', value: m.people }), 'people')),
       field('성경 번역본 (모르면 비워 둠)', bind(h('input', { type: 'text', value: m.version, placeholder: '예: 개역개정' }), 'version')),
+      passageFields(ls),
       window.QBSTranslate.picker(h),
       ls.length > 1 ? [h('label', { text: '변환 범위 (' + ls.length + '개 과)' }),
         ls.map(function (L, i) { var c = h('input', { type: 'checkbox', checked: !W.skip[i], onchange: function () { W.skip[i] = !c.checked; updExpect(); } }); return h('label', { class: 'chk' }, c, (i + 1) + '. ' + L.title + (L.references.length ? ' — ' + L.references.slice(0, 2).join(', ') : ' — 장절 미확인')); })] : null));
@@ -570,6 +590,8 @@
   function translateBook(book, langs, say) {
     var T = window.QBSTranslate, all = P.collectBlocks(book, { leader: true }), notes = [];
     book.translations = book.translations || {};
+    /* 붙여 넣은 성경 본문은 번역 서비스로 보내지 않는다 */
+    book.lessons.forEach(function (L) { (L.passages || []).forEach(function (p, i) { if (p.pasted) delete all[L.id + '.p' + i]; }); });
     return langs.reduce(function (p, l) {
       return p.then(function () {
         var old = book.translations[l] || { kind: 'machine', blocks: {}, readings: {} }, need = {};
@@ -586,7 +608,7 @@
     }, Promise.resolve()).then(function () { return notes; });
   }
   function makeBook() {
-    var T = window.QBSTranslate, book = C.ruleBook(meta(), chosen(), W.doc.warnings), langs = T.chosen();
+    var T = window.QBSTranslate, book = addPassages(C.ruleBook(meta(), chosen(), W.doc.warnings)), langs = T.chosen();
     if (!langs.length || !T.agree()) { finish(book); return; }
     var status = h('div', { class: 'card', role: 'status', text: '번역 준비 중…' }), pick = root.querySelector('.row.pick');
     W.busy = true; if (pick) { pick.querySelector('button').disabled = true; pick.parentNode.insertBefore(status, pick); status.scrollIntoView({ block: 'center' }); }

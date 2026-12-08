@@ -1129,6 +1129,8 @@ mark.miss{background:var(--warn-bg);color:var(--warn);border-radius:.2rem;paddin
     closeModal();
     if (lang === srcLang()) { state.view = 'orig'; render(true); return; }
     var src = collectBlocks(book, { leader: canLeader, lessonIndex: state.lesson }); if (book.title) src.title = book.title;
+    /* 붙여 넣은 성경 본문은 번역 서비스로 보내지 않는다 */
+    book.lessons.forEach(function (L) { (L.passages || []).forEach(function (p, i) { if (p.pasted) delete src[L.id + '.p' + i]; }); });
     var have = getT(lang) || { blocks: {} }, keys = Object.keys(src).filter(function (k) { return !have.blocks[k]; });
     function show() { state.tlang = lang; state.pron = true; if (state.view === 'orig') state.view = 'both'; return withPinyin(lang).then(function () { return withFurigana(lang); }).then(function () { trBusy = false; render(true); }); }
     if (!keys.length) { trBusy = true; show(); return; }
