@@ -92,26 +92,14 @@
     return { points: points.slice(0, 15), main: main, asks: asks.filter(function (s) { return !APPLY.test(s); }), apply: asks.filter(function (s) { return APPLY.test(s); }) };
   }
 
-  function guessPassage(text) {
-    var best = null, score = 0;
-    PASSAGES.forEach(function (p) {
-      var n = 0;
-      p.keys.forEach(function (k) { n += Math.min(text.split(k).length - 1, 8) * (k.length > 1 ? 2 : 1); });
-      if (n > score) { score = n; best = p; }
-    });
-    return best;
-  }
-
   function defaults(text, refs) {
     var quoted = /[“"]([^”"\n]{2,40})[”"]\s*\(/.exec(text), first = text.split('\n').filter(function (l) { return l.trim() && !/^\[/.test(l.trim()); })[0] || '';
     var named = /^\s*(?:핵심\s*)?(?:주제|제목)\s*[:：]\s*(.{2,40})$/m.exec(text);
     var gospelRef = refs.filter(function (r) { return GOSPEL.test(r); })[0];
-    var g = guessPassage(text), known = gospelRef && PASSAGES.filter(function (p) { return p.ref.split(':')[0] === gospelRef.split(':')[0]; })[0];
-    var p = known || g || PASSAGES[9];
-    var topic = named ? named[1].trim() : quoted ? quoted[1] : first.replace(/^[#\s•·\-\d.]+/, '').slice(0, 30) || p.topic;
+    var topic = named ? named[1].trim() : quoted ? quoted[1] : first.replace(/^[#\s•·\-\d.]+/, '').slice(0, 30) || '오늘의 나눔';
     return {
-      title: '예수님과 함께 나누는 "' + topic + '"', topic: topic, ref: gospelRef || p.ref, message: topic,
-      level: '일반', interest: '', version: '', matched: !!(gospelRef || g)
+      title: '예수님과 함께 나누는 "' + topic + '"', topic: topic, ref: gospelRef || refs[0] || '', message: topic,
+      level: '일반', interest: '', version: '', matched: !!(gospelRef || refs[0])
     };
   }
 
@@ -125,11 +113,8 @@
     var quoted = /[“"]([^”"\n]{2,40})[”"]\s*\(/.exec(text);
     if (o.topic !== d.topic) add('대화 제목 · 2·3단계 질문의 주제', '직접 고친 주제 "' + o.topic + '"를 씁니다.');
     else add('대화 제목 · 2·3단계 질문의 주제', /^\s*(?:핵심\s*)?(?:주제|제목)\s*[:：]/m.test(text) ? '자료의 "주제/제목" 줄을 주제로 삼았습니다.' : quoted ? '자료에서 따옴표로 묶인 말을 주제로 삼았습니다.' : text.indexOf(o.topic) >= 0 ? '자료 첫 줄의 앞부분(30자까지)을 주제로 삼았습니다.' : '자료에서 주제를 찾지 못해 앱의 주제를 씁니다.', text.indexOf(o.topic) >= 0 ? o.topic : '');
-    var found = st.refs.indexOf(o.ref) >= 0, p = PASSAGES.filter(function (x) { return x.ref === o.ref; })[0];
-    var keys = p ? p.keys.filter(function (k) { return text.indexOf(k) >= 0; }) : [];
-    if (found) add('4단계 중심 말씀', '자료에 적힌 장절입니다.', o.ref);
-    else if (o.ref === d.ref && keys.length) add('4단계 중심 말씀', '자료에 자주 나오는 낱말(' + keys.map(function (k) { return k + ' ' + (text.split(k).length - 1) + '회'; }).join(', ') + ')에 맞춰 앱의 본문 ' + o.ref + '을 골랐습니다.', keys[0]);
-    else add('4단계 중심 말씀', o.ref + ' — 자료에 없는 장절입니다(' + (o.ref === d.ref ? '앱이 임시로 골랐습니다' : '직접 골랐습니다') + ').');
+    if (st.refs.indexOf(o.ref) >= 0) add('4단계 중심 말씀', '자료에 적힌 장절입니다.', o.ref);
+    else add('4단계 중심 말씀', o.ref ? '직접 입력한 장절 ' + o.ref + '입니다.' : '아직 중심 말씀이 없습니다.');
     add('핵심 메시지', o.message === o.topic ? '핵심 주제와 같게 넣습니다.' : '직접 고친 문장입니다.');
     var k = keyPoints(text, o.topic);
     k.points.forEach(function (item) { item.forEach(function (x) { add('2단계 번호 항목', '번호가 붙은 원문 항목을 그대로 보여 줍니다.', x); }); });
@@ -188,7 +173,7 @@
     function fmt(n) { return ('0' + Math.floor(n / 60)).slice(-2) + ':' + ('0' + n % 60).slice(-2); }
     function draw() { S.forEach(function (s, k) { var t = s.querySelector('.timer'); t.textContent = left[k] ? fmt(left[k]) : '시간 됨'; t.className = 'timer' + (left[k] ? '' : ' end'); }); }
     function stop() { if (run) { clearInterval(run.id); run = null; } }
-    function go(n) { i = Math.max(0, Math.min(S.length - 1, n)); S.forEach(function (s, k) { s.classList.toggle('on', k === i); }); sel.value = i; next.hidden = i === S.length - 1; document.body.classList.toggle('last', next.hidden); window.scrollTo(0, 0); }
+    function go(n) { i = Math.max(0, Math.min(S.length - 1, n)); S.forEach(function (s, k) { s.classList.toggle('on', k === i); }); sel.value = i; next.hidden = i === S.length - 1; document.body.classList.toggle('last', next.hidden); window.scrollTo(0, 0); if (lang.value) translate(lang.value); }
     /* 내용 미리보기: 전체 내용을 한 문서로 보여 준다. 적은 내용은 글로 옮겨 보인다. */
     function doc(on) {
       document.body.classList.toggle('doc', on);
@@ -199,6 +184,7 @@
         each('textarea', function (t) { var v = document.createElement('div'); v.className = 'val'; v.textContent = t.value || ' '; t.parentNode.insertBefore(v, t.nextSibling); });
       } else each('details', function (d) { d.open = false; });
       window.scrollTo(0, 0);
+      if (on && lang.value) translate(lang.value);
     }
     /* 카톡보내기: 파일로 열었을 때 쓴다. 처음 상태의 파일을 보내고, 안 되면 질문 글을 보낸다. */
     function share() {
@@ -213,8 +199,8 @@
       navigator.share(f && navigator.canShare && navigator.canShare({ files: [f] }) ? { files: [f], title: document.title } : { title: document.title, text: text })
         .catch(function (e) { if (!e || e.name !== 'AbortError') copy(); });
     }
-    /* 번역: 만들 때 넣어 둔 번역문을 원문 아래에 붙인다. 인터넷을 쓰지 않는다. */
-    var DATA = JSON.parse(document.getElementById('tr-data').textContent);
+    /* 번역: 누를 때 지금 보이는 단계의 글을 온라인 번역해 원문 아래에 붙인다. 성경 본문과 적어 둔 글은 보내지 않는다. */
+    var agreed = false, ticket = 0;
     function fill(box, annot) {
       var re = /\[([^|\]]+)\|([^\]]*)\]/g, at = 0, m;
       while ((m = re.exec(annot))) {
@@ -225,18 +211,32 @@
       box.appendChild(document.createTextNode(annot.slice(at))); box.classList.add('ruby');
     }
     function translate(l) {
+      var mine = ++ticket, T = window.QBSTranslate;
       each('.tr', function (x) { x.remove(); }); msg.textContent = '';
-      var d = DATA[l]; if (!d) return;
+      if (!l) return;
+      if (!T) { msg.textContent = '이 파일에서는 번역할 수 없습니다.'; return; }
+      if (!agreed && !window.confirm('보고 있는 단계의 글(입력 자료에서 옮긴 문장 포함)을 Google 번역으로 보내 번역합니다. 계속할까요?')) { lang.value = ''; return; }
+      agreed = true;
+      var full = document.body.classList.contains('doc'), src = {}, list = [];
       each(document.body.dataset.targets, function (el) {
+        var s = el.closest('section.step');
+        if (el.classList.contains('credit') || (!full && ((s && s !== S[i]) || el.closest('footer')))) return;
         var c = el.cloneNode(true);
         [].forEach.call(c.querySelectorAll('rt'), function (x) { x.remove(); });
         [].forEach.call(c.querySelectorAll('br'), function (b) { b.replaceWith('\n'); });
-        var key = c.textContent.trim(), v = d.blocks[key]; if (!v) return;
-        var box = document.createElement('span'), rd = (d.readings || {})[key]; box.className = 'tr'; box.lang = l; box.style.whiteSpace = 'pre-line';
-        if (rd && rd.annot) fill(box, rd.annot); else box.textContent = v;
-        el.appendChild(box);
+        var key = c.textContent.trim(); if (key) { src[key] = key; list.push([el, key]); }
       });
-      msg.textContent = '자동 번역(참고용)';
+      msg.textContent = '번역 중…';
+      T.blocks(src, l, function (t) { if (mine === ticket) msg.textContent = t; }).then(function (r) {
+        if (mine !== ticket) return;
+        list.forEach(function (x) {
+          var v = r.translation.blocks[x[1]]; if (!v) return;
+          var box = document.createElement('span'), rd = r.translation.readings[x[1]]; box.className = 'tr'; box.lang = l; box.style.whiteSpace = 'pre-line';
+          if (rd && rd.annot) fill(box, rd.annot); else box.textContent = v;
+          x[0].appendChild(box);
+        });
+        msg.textContent = '자동 번역(참고용)' + (r.missing ? ' · 일부 문장은 번역하지 못함' : '') + (r.noReading ? ' · 발음 표기 실패' : '');
+      }, function () { if (mine === ticket) msg.textContent = '번역하지 못했습니다. 인터넷 연결을 확인해 주세요.'; });
     }
     document.addEventListener('click', function (e) {
       var b = e.target.closest('button'); if (!b) return;
@@ -270,17 +270,6 @@
   }
 
   var TARGETS = 'header h1,header > p,summary,td,h2,section.step p,section.step li,section.step label,footer p';
-  /* 번역할 문장: 완성될 화면에서 글을 뽑는다. 결과 파일의 translate()와 같은 방식이어야 한다. */
-  function pageTexts(html) {
-    var out = {};
-    Array.prototype.forEach.call(new DOMParser().parseFromString(html, 'text/html').querySelectorAll(TARGETS), function (el) {
-      Array.prototype.forEach.call(el.querySelectorAll('rt'), function (x) { x.remove(); });
-      Array.prototype.forEach.call(el.querySelectorAll('br'), function (b) { b.replaceWith('\n'); });
-      var t = el.textContent.trim(); if (t) out[t] = t;
-    });
-    return out;
-  }
-
   /* 파일은 인터넷 없이 열리므로 만들 때 중국어에 병음을 넣어 둔다. 라이브러리를 못 불러오면 그대로 둔다. */
   function withPinyin(html) {
     var P = window.QBSPlayer;
@@ -292,10 +281,10 @@
     }, function () { return html; });
   }
 
-  function buildPage(o, st, tr) {
-    tr = tr || {};
+  /* lib: 결과 파일에 함께 넣는 번역 코드(js/translate.js) */
+  function buildPage(o, st, lib) {
     var S = steps(o, st), at = 0;
-    var have = Object.keys(tr), LANGS = [['', have.length ? '🌐 번역' : '🌐 번역 없음']].concat(have.map(function (l) { return [l, window.QBSTranslate.name(l)]; }));
+    var LANGS = [['', '🌐 번역']].concat(window.QBSTranslate.LANGS);
     function list(a) { return '<ul>' + a.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>'; }
     var rows = S.map(function (s) { var a = at; at += s.min; return '<tr><td>' + ('0' + a).slice(-2) + '~' + ('0' + at).slice(-2) + '분</td><td>' + esc(s.name) + '</td></tr>'; }).join('');
     var body = S.map(function (s, k) {
@@ -324,9 +313,9 @@
     }).join('');
     var unread = st.unread.length ? '<p><b>읽지 못한 자료:</b> ' + esc(st.unread.join(', ')) + '</p>' : '';
     return '<!DOCTYPE html>\n<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">' +
-      '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'; script-src \'unsafe-inline\'">' +
+      '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'; script-src \'unsafe-inline\' https://cdn.jsdelivr.net; connect-src https://translate.googleapis.com https://cdn.jsdelivr.net">' +
       '<title>' + esc(o.title) + '</title><style>' + PAGE_CSS + '</style></head><body data-targets="' + TARGETS + '">' +
-      '<div class="top"><div class="tools"><button class="p solo" data-a="share">카톡보내기</button><select id="lang" aria-label="번역"' + (have.length ? '' : ' disabled') + '>' + LANGS.map(function (l) { return '<option value="' + l[0] + '">' + l[1] + '</option>'; }).join('') + '</select><button data-a="small" aria-label="글자 작게">A−</button><button data-a="big" aria-label="글자 크게">A+</button><button class="solo" data-a="print">인쇄/PDF</button></div><div id="msg" role="status"></div><div id="back"><button data-a="back">← 대화 화면으로</button></div></div>' +
+      '<div class="top"><div class="tools"><button class="p solo" data-a="share">카톡보내기</button><select id="lang" aria-label="번역">' + LANGS.map(function (l) { return '<option value="' + l[0] + '">' + l[1] + '</option>'; }).join('') + '</select><button data-a="small" aria-label="글자 작게">A−</button><button data-a="big" aria-label="글자 크게">A+</button><button class="solo" data-a="print">인쇄/PDF</button></div><div id="msg" role="status"></div><div id="back"><button data-a="back">← 대화 화면으로</button></div></div>' +
       '<header><h1>' + esc(o.title) + '</h1><p><b>오늘의 말씀:</b> ' + esc(o.ref) + '<br><b>핵심 메시지:</b> ' + esc(o.message) + '<br><span class="sub">' + (o.message === o.topic ? '' : '핵심 주제: ' + esc(o.topic) + ' · ') + '2명 · 60분 · 준비물: 성경 또는 입력 자료</span></p>' +
       '<details><summary>60분 진행표</summary><table>' + rows + '</table></details>' +
       '<div class="bar"><select id="sel" aria-label="단계 선택">' + S.map(function (s, k) { return '<option value="' + k + '">' + (k + 1) + '. ' + esc(s.name) + '</option>'; }).join('') + '</select>' +
@@ -338,7 +327,7 @@
       '<p>본문 요약·해설·질문은 앱이 준비한 것이니 성경 본문과 대조해 주세요.</p></footer>' +
       '<div id="end"><button class="p" data-a="full">전체 보기</button></div>' +
       '<div id="share" data-nopy hidden>' + esc(shareText(o, st)) + '</div>' +
-      '<script id="tr-data" type="application/json">' + JSON.stringify(tr).replace(/</g, '\\u003c') + '<\/script>' +
+      (lib ? '<script>' + String(lib).replace(/<\/script/gi, '<\\/script') + '<\/script>' : '') +
       '<script>(' + pageScript.toString() + ')();<\/script></body></html>';
   }
 
@@ -398,26 +387,21 @@
     function generate() {
       if (st.making) return;
       if (!st.opt.title.trim() || !st.opt.topic.trim() || !st.opt.ref.trim() || !st.opt.message.trim()) { api.toast('제목·주제·말씀·핵심 메시지를 채워 주세요.'); return; }
-      var T = window.QBSTranslate, mine = st, o = Object.assign({}, st.opt), d = data(), langs = T.chosen(), first = [];
-      function say(t) { mine.making = t; var el = document.querySelector('.one-tr-status'); if (el) el.textContent = t; }
-      function done(tr, more) {
-        var notes = first.concat(more);
-        withPinyin(buildPage(o, d, tr)).then(function (html) {
+      var mine = st, o = Object.assign({}, st.opt), d = data(), notes = [], lib = '';
+      st.result = ''; st.making = '성경 본문을 가져오는 중…'; redraw();
+      window.QBSBible.passage(o.ref).then(function (r) {
+        o.passageText = r && r.ko ? r.ko.text : ''; o.passageZh = r && r.zh ? r.zh.text : ''; o.zhAnnot = r && r.zh ? r.zh.annot : ''; o.zhCredit = r && r.zh ? r.zh.version : '';
+        if (!r || (!r.ko && !r.zh)) notes.push('이 장절의 본문을 찾지 못했습니다');
+        else if (!r.ko) notes.push('이 장절의 우리말 본문은 넣지 못했습니다');
+      }, function () { notes.push('성경 본문을 불러오지 못했습니다'); })
+        .then(function () { return fetch('js/translate.js').then(function (r) { if (!r.ok) throw new Error(); return r.text(); }).then(function (t) { lib = t; }, function () { notes.push('번역 기능은 넣지 못했습니다'); }); })
+        .then(function () { return withPinyin(buildPage(o, d, lib)); })
+        .then(function (html) {
           mine.making = ''; if (mine !== st) return;
           st.result = html;
           redraw(); preview();
           if (notes.length) api.toast(notes.join(' · '));
-        });
-      }
-      if (langs.length && !T.agree()) langs = [];
-      st.result = ''; st.making = '성경 본문을 가져오는 중…'; redraw();
-      window.QBSBible.passage(o.ref).then(function (r) {
-        o.passageText = r && r.ko ? r.ko.text : ''; o.passageZh = r && r.zh ? r.zh.text : ''; o.zhAnnot = r && r.zh ? r.zh.annot : ''; o.zhCredit = r && r.zh ? r.zh.version : '';
-        if (!r || (!r.ko && !r.zh)) first.push('이 장절의 본문을 찾지 못했습니다');
-        else if (!r.ko) first.push('이 장절의 우리말 본문은 넣지 못했습니다');
-      }, function () { first.push('성경 본문을 불러오지 못했습니다'); })
-        .then(function () { if (!langs.length) return { done: {}, notes: [] }; say('번역 준비 중…'); return T.many(pageTexts(buildPage(o, d)), langs, say); })
-        .then(function (r) { done(r.done, r.notes); }, function (e) { done({}, [e.message || String(e)]); });
+        }, function (e) { mine.making = ''; redraw(); api.toast(e.message || String(e)); });
     }
     function share(say) {
       var d = data(), text = shareText(st.opt, d), f = null;
@@ -542,7 +526,9 @@
       }
       /* 중심 말씀의 본문을 바로 보여 준다 */
       function drawVerse() {
-        var want = o.ref; verse.textContent = '본문을 불러오는 중…';
+        var want = o.ref;
+        if (!want) { verse.textContent = '장절을 입력하면 본문이 보입니다.'; return; }
+        verse.textContent = '본문을 불러오는 중…';
         window.QBSBible.passage(want).then(function (r) {
           if (want !== o.ref) return;
           verse.textContent = '';
@@ -565,23 +551,25 @@
       var ex = h('textarea', { class: 'one-ta big', value: st.extracted, 'aria-label': '추출 내용' });
       ex.addEventListener('input', function () { st.extracted = ex.value; drawTrace(); });
       add(sec, [h('h3', { text: '2. 추출 내용 확인·수정' }), st.unread.length ? h('div', { class: 'note', text: '읽지 못한 자료: ' + st.unread.join(', ') + ' — 다시 입력해 주세요.' }) : null, ex]);
-      var refs = [];
-      d.refs.concat(PASSAGES.map(function (p) { return p.ref; })).forEach(function (r) { if (refs.indexOf(r) < 0) refs.push(r); });
-      if (refs.indexOf(o.ref) < 0) refs.unshift(o.ref);
-      var ref = select(refs.map(function (r) { var p = PASSAGES.filter(function (x) { return x.ref === r; })[0]; return [r, r + (p ? ' · ' + p.topic : ' · 입력 자료의 말씀')]; }), o.ref);
-      ref.addEventListener('change', function () { o.ref = ref.value; st.result = ''; redraw(); });
+      /* 중심 말씀: 입력 자료에 적힌 장절에서 고르거나 직접 적는다 */
+      var refs = d.refs.slice(), custom = !refs.length || (!!o.ref && refs.indexOf(o.ref) < 0) || !!o.custom;
+      var typed = h('input', { type: 'text', value: custom ? o.ref : '', placeholder: '예: 마태복음 18:21~35', 'aria-label': '중심 말씀 직접 입력' });
+      typed.addEventListener('input', function () { o.ref = typed.value.trim(); st.result = ''; });
+      typed.addEventListener('change', function () { drawVerse(); drawTrace(); });
+      var ref = refs.length ? select(refs.map(function (r) { return [r, r]; }).concat([['__', '직접 입력…']]), custom ? '__' : o.ref) : null;
+      if (ref) ref.addEventListener('change', function () { o.custom = ref.value === '__'; o.ref = o.custom ? '' : ref.value; st.result = ''; redraw(); });
       var level = select(LEVELS, o.level);
       level.addEventListener('change', function () { o.level = level.value; st.result = ''; redraw(); });
       add(sec, [h('h3', { text: '3. 대화 설정' }),
-        o.matched ? null : h('div', { class: 'note', text: '주제에 맞는 본문을 찾지 못해 임시로 골랐습니다. 중심 말씀을 확인해 주세요.' }),
+        o.matched ? null : h('div', { class: 'note', text: '입력 자료에서 말씀 장절을 찾지 못했습니다. 중심 말씀을 직접 입력해 주세요.' }),
         field('대화 제목', bind(h('input', { type: 'text', value: o.title }), 'title')),
         field('핵심 주제', top),
-        field('중심 말씀', ref),
+        field('중심 말씀', ref || typed),
+        ref && custom ? typed : null,
         verse,
         field('핵심 메시지', bind(msg, 'message')),
         field('참여자의 신앙 경험', level),
         field('관심사 (선택)', bind(h('input', { type: 'text', value: o.interest }), 'interest')),
-        window.QBSTranslate.picker(h),
         h('h3', { text: '4. 원본 반영 내역' }), traceBox,
         h('div', { class: 'row one' }, h('button', { type: 'button', class: 'primary', disabled: !!st.making, text: '60분 대화 생성', onclick: generate })),
         st.making ? h('div', { class: 'card one-tr-status', role: 'status', text: st.making }) : null]);
