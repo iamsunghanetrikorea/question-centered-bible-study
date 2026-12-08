@@ -72,7 +72,7 @@
   };
 
   /* ---------- 플레이어 템플릿 ---------- */
-  var assets = null, ASSET_V = '20261208b'; // 새 버전을 올릴 때 index.html의 ?v= 값과 함께 바꾼다(브라우저 캐시 방지)
+  var assets = null, ASSET_V = '20261208c'; // 새 버전을 올릴 때 index.html의 ?v= 값과 함께 바꾼다(브라우저 캐시 방지)
   function playerAssets() {
     if (!assets) assets = Promise.all(['player/player.css', 'player/player.js'].map(function (u) { return fetch(u + '?v=' + ASSET_V).then(function (r) { if (!r.ok) throw new Error(u); return r.text(); }); }))
       .then(function (a) { return { css: a[0], js: a[1] }; })
@@ -432,8 +432,8 @@
       return h('div', { class: 'card homebox' }, h('h2', { text: title }), h('p', { text: text }), h('div', { class: 'row one' }, btn(label, function () { navGo(to); }, 'primary')));
     }
     add(root, h('section', { class: 'step first' },
-      box('1. 목장 모임을 위한 모바일용 목장교재 만들기', '목장모임지·성경공부 교재 파일을 첨부하면 질문 중심의 모바일 교재를 만듭니다. 만든 교재는 자료집에 저장하고 카카오톡으로 공유할 수 있습니다.', '목장모임으로 가기', 'ranch'),
-      box('2. 일대일 양육용 모바일용 교재 만들기', '글·파일·사진을 넣으면 예수님 중심의 60분 일대일 대화 교재를 만듭니다. 만든 교재는 미리 보고 카카오톡으로 공유할 수 있습니다.', '일대일나눔으로 가기', 'one'),
+      box('1. 목장 모임용: 모바일용 목장교재 만들기', '목장모임지 파일을 첨부하면 질문 중심의 모바일 교재를 만듭니다.', '목장모임으로 가기', 'ranch'),
+      box('2. 일대일 양육용 : 모바일용 교재 만들기', '글·파일·사진을 넣으면 예수님 중심의 60분 일대일 대화 교재를 만듭니다.', '일대일나눔으로 가기', 'one'),
       installUi()));
   }
   function viewNew() {
