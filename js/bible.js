@@ -109,5 +109,5 @@
       h('p', { class: 'meta', text: '중국어 당대역본(병음)은 앱에 들어 있어 자동으로 넣습니다. 성경 본문은 번역 서비스로 보내지 않습니다.' }));
   }
 
-  window.QBSBible = { parse: parse, passage: passage, importKorean: importKorean, box: box };
+  window.QBSBible = { hasKorean: function () { return korean().then(function (d) { return !!d; }); }, parse: parse, passage: passage, importKorean: importKorean, box: box };
 })();

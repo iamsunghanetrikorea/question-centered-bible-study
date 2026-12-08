@@ -500,6 +500,17 @@
         add(traceBox, [h('ul', null, items.map(function (x) { return h('li', null, h('b', { text: (x.n ? '[' + x.n + '] ' : '') + x.use }), h('div', { text: x.how }), x.n ? h('div', { class: 'meta', text: '원문 ' + x.line + '번째 줄: “' + x.part + '”' }) : null); })),
           used.length ? h('details', null, h('summary', { text: '원문에서 반영한 부분 보기 (색칠한 곳)' }), view) : null]);
       }
+      /* 개역개정을 고르면, 아직 파일이 없을 때 파일 선택 창을 연다 */
+      var koReady = false;
+      var koIn = pickInput({ accept: '.json,application/json' }, function (files) {
+        var f = files[0]; if (!f) return;
+        window.QBSBible.importKorean(f).then(function () {
+          koReady = true; o.version = ver.value = '개역개정'; st.result = ''; drawVerse(); api.toast('개역개정을 이 기기에 저장했습니다.');
+        }, function (e) { api.toast(e.message || String(e)); });
+      });
+      var ver = select([['', '선택 안 함'], ['개역개정', '개역개정']], o.version);
+      ver.addEventListener('change', function () { o.version = ver.value; st.result = ''; if (ver.value && !koReady) koIn.click(); });
+      window.QBSBible.hasKorean().then(function (v) { koReady = v; });
       /* 중심 말씀의 본문을 바로 보여 준다 */
       function drawVerse() {
         var want = o.ref; verse.textContent = '본문을 불러오는 중…';
@@ -513,7 +524,7 @@
           function head(l) { return l.split(' ')[0]; }
           if (r.ko) r.ko.text.split('\n').forEach(function (l) { ko[head(l)] = l; order.push(head(l)); });
           if (r.zh) r.zh.annot.split('\n').forEach(function (l) { var n = head(l); zh[n] = l.slice(n.length + 1); if (order.indexOf(n) < 0) order.push(n); });
-          add(verse, [r.ko ? null : h('p', { class: 'meta', text: '개역개정 파일이 연결되지 않아 当代译本만 보입니다.' }),
+          add(verse, [r.ko ? null : h('div', null, h('p', { class: 'meta', text: '개역개정 파일이 연결되지 않아 当代译本만 보입니다.' }), btn('개역개정 파일 선택', function () { koIn.click(); })),
             h('b', { text: r.ko && r.zh ? '개역개정 · 当代译本' : r.ko ? '개역개정' : '当代译本' }),
             order.map(function (n) { return h('div', { class: 'v' }, ko[n] ? h('p', { text: ko[n] }) : null, zh[n] ? h('p', { class: 'zh', lang: 'zh-Hans' }, ko[n] ? null : n + ' ', ruby(zh[n])) : null); })]);
         }, function () { verse.textContent = '본문을 불러오지 못했습니다.'; });
@@ -541,7 +552,7 @@
         field('핵심 메시지', bind(msg, 'message')),
         field('참여자의 신앙 경험', level),
         field('관심사 (선택)', bind(h('input', { type: 'text', value: o.interest }), 'interest')),
-        field('성경 번역본 (선택)', bind(h('input', { type: 'text', value: o.version, placeholder: '예: 개역개정' }), 'version')),
+        field('성경 번역본 (선택)', ver), koIn,
         window.QBSTranslate.picker(h),
         h('h3', { text: '4. 원본 반영 내역' }), traceBox,
         h('div', { class: 'row one' }, h('button', { type: 'button', class: 'primary', disabled: !!st.making, text: '60분 대화 생성', onclick: generate })),
