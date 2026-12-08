@@ -131,5 +131,11 @@
   }
   function agree() { return window.confirm('교재의 글을 온라인 자동 번역(Google 번역)으로 보내 번역한 뒤 파일에 넣습니다. 계속할까요?\n(취소하면 번역 없이 만듭니다)'); }
 
-  window.QBSTranslate = { LANGS: LANGS, name: name, texts: texts, blocks: blocks, many: many, chosen: chosen, picker: picker, agree: agree };
+  /* 붙여 넣은 중국어 본문에 병음을 붙인다. 기기 안에서 처리하며 본문은 밖으로 보내지 않는다. */
+  function pinyin(text) {
+    var t = String(text).replace(/\r/g, '').replace(/\[/g, '［').replace(/\]/g, '］').replace(/\|/g, '｜');
+    return annotator('zh-Hans').then(function (fn) { return { text: t, annot: fn(t) }; });
+  }
+
+  window.QBSTranslate = { pinyin: pinyin, LANGS: LANGS, name: name, texts: texts, blocks: blocks, many: many, chosen: chosen, picker: picker, agree: agree };
 })();

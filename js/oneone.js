@@ -80,7 +80,7 @@
     var topic = quoted ? quoted[1] : first.replace(/^[#\s•·\-\d.]+/, '').slice(0, 30) || p.topic;
     return {
       title: '예수님과 함께 나누는 "' + topic + '"', topic: topic, ref: gospelRef || p.ref, message: (known || !gospelRef) ? p.message : '이 말씀에서 예수님의 마음을 발견하고 삶으로 옮긴다.',
-      level: '일반', interest: '', version: '', passageText: '', matched: !!(gospelRef || g)
+      level: '일반', interest: '', version: '', passageText: '', passageZh: '', matched: !!(gospelRef || g)
     };
   }
 
@@ -96,7 +96,7 @@
       { name: '마음 열기', min: 5, say: '오늘은 편안하게 이야기 나눠요. 대답하기 어려운 질문은 건너뛰어도 괜찮습니다.', core: ['지난 한 주 동안 감사했거나 기억에 남는 일은 무엇인가요?'], opt: ['요즘 마음의 날씨를 표현한다면 어떤가요?', o.interest ? '요즘 "' + o.interest + '"에 대해 어떤 생각을 하고 지내나요?' : '이번 주에 잠시 쉼이 되었던 순간이 있었나요?'], next: '그럼 오늘의 주제를 함께 살펴볼까요?' },
       { name: '주제 이야기', min: 10, say: '자료의 핵심을 1분 안에 소개하고, 서로의 첫인상을 나눕니다.', summary: summary, core: ['"' + topic + '"라는 주제를 들으면 가장 먼저 어떤 생각이나 장면이 떠오르나요?'], opt: ['이 주제에서 공감되는 점과 고개가 갸웃해지는 점은 무엇인가요?', newbie ? '이 주제와 관련해 평소 궁금했던 것이 있나요?' : '이 주제에 대해 예전과 생각이 달라진 부분이 있나요?'], next: '각자의 경험으로 조금 더 들어가 볼게요.' },
       { name: '경험 나누기', min: 10, say: 'A와 B가 약 5분씩 번갈아 이야기합니다. 듣는 사람은 조언보다 공감하며 듣습니다.', core: ['"' + topic + '"와 관련해 기억나는 나의 경험이 있나요? (나누고 싶은 만큼만)'], opt: ['그때 마음이 어땠는지 조금 더 이야기해 주실 수 있나요?', '그 경험에서 힘이 되었던 사람이나 말이 있었나요?'], next: '이런 우리의 이야기를 가지고 예수님을 만나 볼까요?' },
-      { name: '예수님 만나기', min: 15, say: '본문을 함께 읽고(3분), 관찰하고 의미를 찾은 뒤(10분), 정리합니다(2분).', passage: { ref: o.ref, version: o.version, text: String(o.passageText || '').trim(), summary: p ? p.summary : '', context: p ? p.context : '', related: refs },
+      { name: '예수님 만나기', min: 15, say: '본문을 함께 읽고(3분), 관찰하고 의미를 찾은 뒤(10분), 정리합니다(2분).', passage: { ref: o.ref, version: o.version, text: String(o.passageText || '').trim(), zh: String(o.passageZh || '').trim(), zhAnnot: o.zhAnnot || '', summary: p ? p.summary : '', context: p ? p.context : '', related: refs },
         core: ['관찰: 이 본문에서 예수님은 무엇을 말씀하시거나 행하셨나요?', '의미: 그 말씀과 행동에서 예수님의 어떤 마음을 발견하나요?'],
         opt: [newbie ? '본문에서 처음 알게 되었거나 낯설게 느껴진 부분은 무엇인가요?' : '등장하는 사람 가운데 지금의 나는 누구와 가장 비슷한가요?', deep ? '이 본문은 예수님의 십자가와 부활을 아는 우리에게 어떻게 다가오나요?' : '예수님께 직접 묻고 싶은 것이 있다면 무엇인가요?'],
         note: p ? p.note : '참고 해설이 준비되지 않은 본문입니다. 앞뒤 문맥을 함께 읽어 보세요.', next: '발견한 것을 이번 주 우리의 삶으로 가져가 볼게요.' },
@@ -111,7 +111,7 @@
     '.bar{display:flex;flex-wrap:wrap;gap:.4em;align-items:center;margin:.5em 0}#sel{flex:1 1 100%}.top{position:sticky;top:0;z-index:5;background:#fffdf8;border-bottom:1px solid #d9d3c3;padding:.35rem .4rem}.tools{display:flex;gap:.25em;justify-content:center;max-width:42rem;margin:0 auto}.tools button,.tools select{font-size:.8em;padding:.2em .35em;white-space:nowrap}.tools select{width:6.2em}body.embed .solo{display:none}#end{display:none;max-width:42rem;margin:0 auto;padding:0 .9rem 1.6rem}#end button{width:100%}body.last #end{display:block}body.doc #end{display:none}.card{background:#fffdf8;border:1px solid #d9d3c3;border-radius:.9em;padding:.9em;margin:.6em 0}.q{font-size:1.2em;font-weight:700;margin:.5em 0}.say,.sub{color:#555d4e;font-size:.95em}' +
     'details{border:1px solid #d9d3c3;border-radius:.7em;padding:.2em .7em;margin:.5em 0;background:#fff}summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-weight:700}label{display:block;font-weight:700;margin-top:.6em}textarea{width:100%;font:inherit;border:1px solid #c9c3b2;border-radius:.6em;padding:.5em;min-height:4.5em}' +
     '.timer{font-size:1.3em;font-weight:700;font-variant-numeric:tabular-nums;min-width:3.6em}.timer.end{color:#a33}section.step{display:none}section.step.on{display:block}' +
-    '.bible{color:#1f241b;background:#fff;border-left:4px solid #2f5d46;border-radius:.4em;padding:.6em .8em;margin:.5em 0}.tr{display:block;width:100%;color:#2f5d46;font-weight:400;margin:.15em 0 0}.tr.ruby{line-height:2.2}rt{font-size:.6em;color:#555d4e}summary{flex-wrap:wrap}#msg{font-size:.8em;color:#555d4e;text-align:center}.val{white-space:pre-wrap;border-bottom:1px solid #d9d3c3;min-height:1.7em}#back{display:none}' +
+    '.bible{color:#1f241b;background:#fff;border-left:4px solid #2f5d46;border-radius:.4em;padding:.6em .8em;margin:.5em 0}.bible.zh{line-height:2.3}.tr{display:block;width:100%;color:#2f5d46;font-weight:400;margin:.15em 0 0}.tr.ruby{line-height:2.2}rt{font-size:.6em;color:#555d4e}summary{flex-wrap:wrap}#msg{font-size:.8em;color:#555d4e;text-align:center}.val{white-space:pre-wrap;border-bottom:1px solid #d9d3c3;min-height:1.7em}#back{display:none}' +
     'body.doc section.step{display:block}body.doc .bar,body.doc #nav,body.doc textarea,body.doc .note-input{display:none}body.doc #back{display:flex;justify-content:center;margin-top:.3em}' +
     '@media print{.top,.bar,#end,button,select,#msg{display:none!important}section.step{display:block!important;break-inside:avoid}body{background:#fff}}';
 
@@ -230,8 +230,9 @@
       if (s.summary) h += s.summary.length ? '<div class="sub"><b>입력 자료에서 뽑은 문장(원문)</b>' + list(s.summary) + '</div>' : '<p class="sub">입력 자료에서 요약할 문장을 찾지 못했습니다. 주제를 말로 소개해 주세요.</p>';
       if (s.passage) {
         var p = s.passage;
-        h += '<div class="sub"><p><b>중심 본문: ' + esc(p.ref) + '</b>' + (p.version ? ' (' + esc(p.version) + ')' : '') + (p.text ? '' : '<br>성경을 펴서 본문을 직접 함께 읽어 주세요.') + '</p>' +
+        h += '<div class="sub"><p><b>중심 본문: ' + esc(p.ref) + '</b>' + (p.version ? ' (' + esc(p.version) + ')' : '') + (p.text || p.zh ? '' : '<br>성경을 펴서 본문을 직접 함께 읽어 주세요.') + '</p>' +
           (p.text ? '<div class="bible">' + esc(p.text).replace(/\r?\n/g, '<br>') + '</div><p>성경 본문: ' + esc(p.version || '개역개정') + ' (붙여 넣은 본문)</p>' : '') +
+          (p.zh ? '<div class="bible zh" lang="zh-Hans">' + esc(p.zhAnnot || p.zh).replace(/\[([^|\]]+)\|([^\]]*)\]/g, '<ruby>$1<rt>$2</rt></ruby>').replace(/\r?\n/g, '<br>') + '</div><p>중국어 본문: 当代译本 (붙여 넣은 본문' + (p.zhAnnot ? ' · 병음 자동 표기' : '') + ')</p>' : '') +
           (p.summary ? '<p><b>본문 요약(앱의 설명, 번역본 인용 아님):</b> ' + esc(p.summary) + '</p>' : '') +
           (p.context ? '<p><b>배경과 문맥:</b> ' + esc(p.context) + '</p>' : '') +
           (p.related.length ? '<p><b>입력 자료의 관련 말씀:</b> ' + esc(p.related.join(', ')) + '</p>' : '') + '</div>';
@@ -318,16 +319,21 @@
     function generate() {
       if (st.making) return;
       if (!st.opt.title.trim() || !st.opt.topic.trim() || !st.opt.ref.trim() || !st.opt.message.trim()) { api.toast('제목·주제·말씀·핵심 메시지를 채워 주세요.'); return; }
-      var T = window.QBSTranslate, mine = st, o = Object.assign({}, st.opt), d = data(), langs = T.chosen();
-      function done(tr, notes) {
+      var T = window.QBSTranslate, mine = st, o = Object.assign({}, st.opt), d = data(), langs = T.chosen(), first = [];
+      function done(tr, more) {
+        var notes = first.concat(more);
         mine.making = ''; if (mine !== st) return;
         st.result = buildPage(o, d, tr); st.trNote = (Object.keys(tr).length ? '번역 포함: ' + Object.keys(tr).map(T.name).join(', ') : '번역 없이 만들었습니다.') + (notes.length ? ' · ' + notes.join(', ') : '');
         redraw();
         var el = document.querySelector('.one-result'); if (el) el.scrollIntoView({ block: 'start' });
       }
-      if (!langs.length || !T.agree()) { done({}, []); return; }
-      st.result = ''; st.making = '번역 준비 중…'; redraw();
-      T.many(pageTexts(buildPage(o, d)), langs, function (t) { mine.making = t; var el = document.querySelector('.one-tr-status'); if (el) el.textContent = t; })
+      if (langs.length && !T.agree()) langs = [];
+      var zh = String(o.passageZh || '').trim();
+      if (!zh && !langs.length) { done({}, []); return; }
+      function say(t) { mine.making = t; var el = document.querySelector('.one-tr-status'); if (el) el.textContent = t; }
+      st.result = ''; st.making = zh ? '병음을 붙이는 중…' : '번역 준비 중…'; redraw();
+      (zh ? T.pinyin(zh).then(function (r) { o.passageZh = r.text; o.zhAnnot = r.annot; }, function () { first.push('중국어 병음 표기 실패'); }) : Promise.resolve())
+        .then(function () { return langs.length ? T.many(pageTexts(buildPage(o, d)), langs, say) : { done: {}, notes: [] }; })
         .then(function (r) { done(r.done, r.notes); }, function (e) { done({}, [e.message || String(e)]); });
     }
     function share(say) {
@@ -403,7 +409,7 @@
       d.refs.concat(PASSAGES.map(function (p) { return p.ref; })).forEach(function (r) { if (refs.indexOf(r) < 0) refs.push(r); });
       if (refs.indexOf(o.ref) < 0) refs.unshift(o.ref);
       var ref = select(refs.map(function (r) { var p = PASSAGES.filter(function (x) { return x.ref === r; })[0]; return [r, r + (p ? ' · ' + p.topic : ' · 입력 자료의 말씀')]; }), o.ref);
-      ref.addEventListener('change', function () { var p = PASSAGES.filter(function (x) { return x.ref === ref.value; })[0]; if (o.ref !== ref.value) o.passageText = ''; o.ref = ref.value; if (p) o.message = p.message; st.result = ''; redraw(); });
+      ref.addEventListener('change', function () { var p = PASSAGES.filter(function (x) { return x.ref === ref.value; })[0]; if (o.ref !== ref.value) { o.passageText = ''; o.passageZh = ''; } o.ref = ref.value; if (p) o.message = p.message; st.result = ''; redraw(); });
       var level = select(LEVELS, o.level);
       level.addEventListener('change', function () { o.level = level.value; st.result = ''; redraw(); });
       add(sec, [h('h3', { text: '3. 대화 설정' }),
@@ -412,7 +418,8 @@
         field('핵심 주제', bind(h('input', { type: 'text', value: o.topic }), 'topic')),
         field('중심 말씀', ref),
         field('성경 본문 붙여넣기 (개역개정 등, 선택)', bind(h('textarea', { class: 'sm', value: o.passageText, placeholder: '중심 말씀의 본문을 붙여 넣으세요' }), 'passageText')),
-        h('div', { class: 'meta', text: '붙여 넣은 본문은 만든 교재 파일에만 들어가며 번역 서비스로 보내지 않습니다. 개역개정의 이용 범위는 대한성서공회 기준을 확인해 주세요.' }),
+        field('중국어 본문 붙여넣기 (当代译本 등, 선택 · 병음 자동)', bind(h('textarea', { class: 'sm', value: o.passageZh, placeholder: '중국어 본문을 붙여 넣으세요' }), 'passageZh')),
+        h('div', { class: 'meta', text: '붙여 넣은 본문은 만든 교재 파일에만 들어가며 번역 서비스로 보내지 않습니다. 개역개정(대한성서공회)·当代译本(Biblica)의 이용 범위는 각 저작권자의 기준을 확인해 주세요.' }),
         field('핵심 메시지', bind(h('textarea', { class: 'sm', value: o.message }), 'message')),
         field('참여자의 신앙 경험', level),
         field('관심사 (선택)', bind(h('input', { type: 'text', value: o.interest }), 'interest')),

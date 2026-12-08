@@ -72,7 +72,7 @@
   };
 
   /* ---------- 플레이어 템플릿 ---------- */
-  var assets = null, ASSET_V = '20261208e'; // 새 버전을 올릴 때 index.html의 ?v= 값과 함께 바꾼다(브라우저 캐시 방지)
+  var assets = null, ASSET_V = '20261208f'; // 새 버전을 올릴 때 index.html의 ?v= 값과 함께 바꾼다(브라우저 캐시 방지)
   function playerAssets() {
     if (!assets) assets = Promise.all(['player/player.css', 'player/player.js'].map(function (u) { return fetch(u + '?v=' + ASSET_V).then(function (r) { if (!r.ok) throw new Error(u); return r.text(); }); }))
       .then(function (a) { return { css: a[0], js: a[1] }; })
@@ -112,7 +112,7 @@
   /* ---------- 상태 ---------- */
   var tab = 'home', more = false, books = [], docs = [];
   var W = newWizard();
-  function newWizard() { return { files: [], doc: null, starts: {}, busy: false, ctrl: null, prog: null, error: '', encoding: 'auto', skip: {}, passages: {}, meta: { title: '', audience: '장년 소그룹', pattern: '장년 소그룹', showAnswers: true, minutes: 60, people: '4~7명', version: '' }, aiErrors: [], aiWarnings: [], aiRaw: '', preview: false, method: '', result: null, openBlocks: false }; }
+  function newWizard() { return { files: [], doc: null, starts: {}, busy: false, ctrl: null, prog: null, error: '', encoding: 'auto', skip: {}, passages: {}, passagesZh: {}, meta: { title: '', audience: '장년 소그룹', pattern: '장년 소그룹', showAnswers: true, minutes: 60, people: '4~7명', version: '' }, aiErrors: [], aiWarnings: [], aiRaw: '', preview: false, method: '', result: null, openBlocks: false }; }
   function refresh() {
     return Promise.all([store.all('books'), store.all('docs')]).then(function (r) {
       books = r[0].sort(function (a, b) { return (b.createdAt || '').localeCompare(a.createdAt || ''); }); docs = r[1];
@@ -545,21 +545,32 @@
   /* 과마다 성경 본문을 직접 붙여 넣는 칸 (앱에는 성경 본문이 들어 있지 않다) */
   function passageFields(ls) {
     var list = ls.map(function (L, i) {
-      var ta = h('textarea', { class: 'sm', value: W.passages[i] || '', placeholder: '예: 21 그 때에 베드로가 나아와 이르되 …' });
-      ta.addEventListener('input', function () { W.passages[i] = ta.value; });
-      return field((ls.length > 1 ? (i + 1) + '과 ' : '') + '성경 본문 붙여넣기 (개역개정 등, 선택)' + (L.references.length ? ' — ' + L.references[0] : ''), ta);
+      function box(store, label, hint) {
+        var ta = h('textarea', { class: 'sm', value: store[i] || '', placeholder: hint });
+        ta.addEventListener('input', function () { store[i] = ta.value; });
+        return field((ls.length > 1 ? (i + 1) + '과 ' : '') + label + (L.references.length ? ' — ' + L.references[0] : ''), ta);
+      }
+      return [box(W.passages, '성경 본문 붙여넣기 (개역개정 등, 선택)', '예: 21 그 때에 베드로가 나아와 이르되 …'),
+        box(W.passagesZh, '중국어 본문 붙여넣기 (当代译本 등, 선택 · 병음 자동)', '중국어 본문을 붙여 넣으세요')];
     });
-    var note = h('div', { class: 'meta', text: '붙여 넣은 본문은 만든 교재 파일에만 들어가며 번역 서비스로 보내지 않습니다. 개역개정의 이용 범위는 대한성서공회 기준을 확인해 주세요.' });
+    var note = h('div', { class: 'meta', text: '붙여 넣은 본문은 만든 교재 파일에만 들어가며 번역 서비스로 보내지 않습니다. 개역개정(대한성서공회)·当代译本(Biblica)의 이용 범위는 각 저작권자의 기준을 확인해 주세요.' });
     return ls.length > 1 ? h('details', null, h('summary', { text: '성경 본문 붙여넣기 (선택)' }), list, note) : [list, note];
   }
-  /* 붙여 넣은 본문을 만든 교재의 해당 과 맨 앞에 넣는다 */
+  /* 붙여 넣은 본문(우리말, 중국어)을 만든 교재의 해당 과 맨 앞에 넣는다. 알릴 말을 돌려준다. */
   function addPassages(book) {
-    var at = srcLessons().map(function (L, i) { return i; }).filter(function (i) { return !W.skip[i]; });
-    book.lessons.forEach(function (L, n) {
-      var text = String(W.passages[at[n]] || '').trim(); if (!text) return;
-      L.passages = [{ ref: (L.references || [])[0] || '', text: text, version: W.meta.version || '개역개정', pasted: true }].concat(L.passages || []);
-    });
-    return book;
+    var at = srcLessons().map(function (L, i) { return i; }).filter(function (i) { return !W.skip[i]; }), notes = [];
+    return Promise.all(book.lessons.map(function (L, n) {
+      var ko = String(W.passages[at[n]] || '').trim(), zh = String(W.passagesZh[at[n]] || '').trim(), ref = (L.references || [])[0] || '', list = [];
+      if (ko) list.push({ ref: ref, text: ko, version: W.meta.version || '개역개정', pasted: true });
+      if (!zh) { if (list.length) L.passages = list.concat(L.passages || []); return null; }
+      return window.QBSTranslate.pinyin(zh).catch(function () { notes.push('중국어 병음 표기 실패'); return { text: zh, annot: '' }; }).then(function (r) {
+        var key = L.id + '.p' + list.length;
+        list.push({ ref: ref, text: r.text, version: '当代译本', pasted: true });
+        L.passages = list.concat(L.passages || []);
+        book.blockLang = book.blockLang || {}; book.blockLang[key] = 'zh-Hans';
+        if (r.annot) { book.readings = book.readings || {}; book.readings[key] = { annot: r.annot, romanization: '', reviewStatus: 'auto' }; }
+      });
+    })).then(function () { return notes; });
   }
   function stepMeta() {
     var m = W.meta, ls = srcLessons(), pd = h('div', { class: 'meta' });
@@ -608,11 +619,13 @@
     }, Promise.resolve()).then(function () { return notes; });
   }
   function makeBook() {
-    var T = window.QBSTranslate, book = addPassages(C.ruleBook(meta(), chosen(), W.doc.warnings)), langs = T.chosen();
-    if (!langs.length || !T.agree()) { finish(book); return; }
-    var status = h('div', { class: 'card', role: 'status', text: '번역 준비 중…' }), pick = root.querySelector('.row.pick');
+    var T = window.QBSTranslate, book = C.ruleBook(meta(), chosen(), W.doc.warnings), langs = T.chosen();
+    if (langs.length && !T.agree()) langs = [];
+    var status = h('div', { class: 'card', role: 'status', text: '교재를 만드는 중…' }), pick = root.querySelector('.row.pick');
     W.busy = true; if (pick) { pick.querySelector('button').disabled = true; pick.parentNode.insertBefore(status, pick); status.scrollIntoView({ block: 'center' }); }
-    translateBook(book, langs, function (t) { status.textContent = t; }).then(function (notes) {
+    addPassages(book).then(function (first) {
+      return translateBook(book, langs, function (t) { status.textContent = t; }).then(function (more) { return first.concat(more); });
+    }).then(function (notes) {
       W.busy = false;
       return finish(book).then(function () { if (notes.length) toast('교재는 만들었습니다. ' + notes.join(', ')); });
     }).catch(function (e) { W.busy = false; render(); fail(e); });

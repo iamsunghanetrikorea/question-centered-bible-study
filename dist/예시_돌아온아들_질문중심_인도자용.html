@@ -364,14 +364,14 @@ mark.miss{background:var(--warn-bg);color:var(--warn);border-radius:.2rem;paddin
     if (!orig) return w;
     var tl = activeT(), tr = tl ? tl.blocks[key] : null;
     if (state.view !== 'trans' || !tr) {
-      var o = line(orig, book.lang || 'ko', (book.readings || {})[key]);
+      var o = line(orig, (book.blockLang || {})[key] || book.lang || 'ko', (book.readings || {})[key]);
       if (tl && !tr) o.appendChild(h('span', { class: 'untr', text: T('untr') }));
       w.appendChild(o);
     }
     if (tr) { w.appendChild(line(tr, state.tlang, tl.readings[key], state.view === 'both' ? 'tr' : '')); if (/\.p\d+$/.test(key)) refShown = true; }
     return w;
   }
-  function spoken(key, orig) { var tl = activeT(); return tl && tl.blocks[key] && state.view !== 'orig' ? { text: tl.blocks[key], lang: state.tlang } : { text: orig, lang: book.lang || 'ko' }; }
+  function spoken(key, orig) { var tl = activeT(); return tl && tl.blocks[key] && state.view !== 'orig' ? { text: tl.blocks[key], lang: state.tlang } : { text: orig, lang: (book.blockLang || {})[key] || book.lang || 'ko' }; }
   var toastT;
   function toast(msg) {
     var old = document.querySelector('.toast'); if (old) old.remove();
