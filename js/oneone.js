@@ -57,39 +57,37 @@
     });
   }
 
-  /* 원문에서 옮길 글: 번호가 붙은 항목, 질문이 있는 문장, 주요 문장. 반영 위치를 보여 줄 수 있게 원문 글자 그대로 담는다. */
+  /* 줄 앞의 번호 표시 (내용 1, 1., ①, 첫째 …) */
   var NUM = /^(?:[•·∙▪■◆●○▶*-]\s*)?(?:(?:내용|나눔|적용|질문|요점|포인트|묵상)\s*\d{1,2}|\d{1,2}\s*[.)](?!\s*\d)|\(\d{1,2}\)|[①-⑳]|[Ⅰ-Ⅹ]+\s*[.)]|[가나다라마바]\s*[.)]\s|첫째|둘째|셋째|넷째|다섯째)\s*[.):：|\-]?\s*/;
-  var ASK = /[?？]|(?:까요|나요|는가|인가|을까|ㄹ까)[.]?$/;
-  var KEY = /예수|하나님|주님|그리스도|성령|말씀|복음|은혜|믿음|사랑|용서|기도|감사|소망|순종|십자가|부활|구원|회개|섬김|결단/g;
-  function keyPoints(text, topic) {
-    var lines = String(text || '').split('\n').map(function (l) { return l.trim(); })
-      .filter(function (l) { return l && !/^\[[^\]]*\]$/.test(l) && !/(010-\d|http|계좌)/.test(l); });
-    var points = [], asks = [], rest = [];
-    function sents(l) { return l.split(/(?<=[.?!。？！])\s+/).map(function (s) { return s.trim(); }).filter(Boolean); }
-    function ask(s) { if (s.length >= 8 && asks.indexOf(s) < 0) asks.push(s); }
-    for (var i = 0; i < lines.length; i++) {
-      var l = lines[i], m = NUM.exec(l);
-      if (m) {
-        var item = [l];
-        /* "내용 1"처럼 제목만 있는 줄은 다음 줄까지 함께 옮긴다 */
-        if (l.slice(m[0].length).length < 12 && lines[i + 1] && !NUM.test(lines[i + 1])) item.push(lines[++i]);
-        var q = [];
-        item.forEach(function (x) { sents(x).forEach(function (s) { if (ASK.test(s)) q.push(s); }); });
-        if (q.length) item.forEach(function (x) { sents(x).forEach(function (s) { if (ASK.test(s)) ask(s); else if (s.replace(NUM, '').length >= 12) rest.push(s); }); });
-        else points.push(item);
-      } else sents(l).forEach(function (s) { if (ASK.test(s)) ask(s); else rest.push(s); });
-    }
-    var words = String(topic || '').split(/\s+/).filter(function (w) { return w.length > 1; });
-    var main = rest.map(function (s, i) {
-      var score = (s.match(KEY) || []).length;
-      words.forEach(function (w) { if (s.indexOf(w.slice(0, 2)) >= 0) score += 2; });
-      return { s: s, i: i, score: score };
-    }).filter(function (x, i, all) { return x.s.length >= 18 && x.s.length <= 200 && !/\d{1,2}:\d{2}\s*(?:시|~?$)/.test(x.s) && all.map(function (y) { return y.s; }).indexOf(x.s) === i; })
-      .sort(function (a, b) { return b.score - a.score || a.i - b.i; }).slice(0, 5)
-      .sort(function (a, b) { return a.i - b.i; }).map(function (x) { return x.s; });
-    var APPLY = /적용|실천|이번 ?주|한 주|결단|살아|하겠|할 수 있/;
-    asks = asks.slice(0, 12);
-    return { points: points.slice(0, 15), main: main, asks: asks.filter(function (s) { return !APPLY.test(s); }), apply: asks.filter(function (s) { return APPLY.test(s); }) };
+
+  /* 원문 문장을 관찰(일어난 일·말씀) · 의미(뜻·마음) · 적용(우리가 할 일)으로 나눈다. 낱말 규칙이라 틀릴 수 있다. */
+  var GROUPS = ['관찰', '의미', '적용'];
+  var DO = /적용|실천|결단|이번 ?주|한 주|해야|합시다|봅시다|읍시다|하자[.!]?$|겠습니다|살아야|살아가|순종합|힘써|힘쓰|기도합시|할 수 있을|해 ?보|하시겠/;
+  var MEAN = /의미|뜻|때문|이유|깨닫|깨달|보여 ?[줍주]|상징|가르[칩쳐치]|것입니다|것이다|문제입니다|마음|진리|본질/;
+  var SEE = /(?:았|었|였|했|셨|왔|갔|됐|렸|쳤|겼)(?:습니다|다|어요|지요|고|으며|는데|던|을)|말씀하십|물으|묻습|대답|가라사대|이르시|비유|베드로|제자들|바리새|무리|본문|등장/;
+  function groups(text) {
+    var out = { '관찰': [], '의미': [], '적용': [] }, seen = {};
+    String(text || '').split('\n').forEach(function (line) {
+      var l = line.trim();
+      if (!l || /^\[[^\]]*\]$/.test(l) || /(010-\d|http|계좌)/.test(l) || /^(?:핵심\s*)?(?:주제|제목)\s*[:：]/.test(l)) return;
+      /* "2. …"의 번호는 문장 끝으로 보지 않고 첫 문장에 붙여 둔다 */
+      var m = NUM.exec(l), parts = (m ? l.slice(m[0].length) : l).split(/(?<=[.?!。？！])\s+/);
+      if (m) parts[0] = m[0] + parts[0];
+      parts.forEach(function (s) {
+        s = s.trim();
+        var body = s.replace(NUM, '');
+        /* 장절 표기나 짧은 제목뿐인 줄은 뺀다 */
+        /* 번호 항목과 질문은 짧아도 담는다 */
+        var least = body !== s || /[?？]/.test(s) ? 6 : 12;
+        if (seen[s] || body.length < least || s.length > 200 || /^(?:내용|나눔|적용|질문)\s*\d*$/.test(body) || /^[가-힣]{1,7}\s*\d{1,3}\s*[:：장]\s*[\d~\-–:절\s]*$/.test(body) || /^[“"][^”"]*[”"]\s*\(/.test(body)) return;
+        seen[s] = true;
+        /* 지난 일을 적은 문장은 "해야" 같은 말이 있어도 적용으로 보지 않는다 */
+        var past = /(?:았|었|였|했|셨|왔|갔|렸|쳤|겼)(?:습니다|다|어요|지요)[.!]?[”"']?$/.test(body) && !/적용|결단|이번 ?주|합시다|겠습니다/.test(body);
+        var g = !past && DO.test(body) ? '적용' : MEAN.test(body) ? '의미' : past || SEE.test(body) ? '관찰' : '의미';
+        if (out[g].length < 15) out[g].push(s);
+      });
+    });
+    return out;
   }
 
   function defaults(text, refs) {
@@ -116,12 +114,11 @@
     if (st.refs.indexOf(o.ref) >= 0) add('4단계 중심 말씀', '자료에 적힌 장절입니다.', o.ref);
     else add('4단계 중심 말씀', o.ref ? '직접 입력한 장절 ' + o.ref + '입니다.' : '아직 중심 말씀이 없습니다.');
     add('핵심 메시지', o.message === o.topic ? '핵심 주제와 같게 넣습니다.' : '직접 고친 문장입니다.');
-    var k = keyPoints(text, o.topic);
-    k.points.forEach(function (item) { item.forEach(function (x) { add('2단계 번호 항목', '번호가 붙은 원문 항목을 그대로 보여 줍니다.', x); }); });
-    k.main.forEach(function (x) { add('2단계 주요 문장', '원문의 주요 문장을 그대로 보여 줍니다.', x); });
-    k.asks.forEach(function (x) { add('3단계 원문 질문', '원문의 질문을 경험 나누기에서 함께 묻습니다.', x); });
-    k.apply.forEach(function (x) { add('5단계 원문 질문', '적용에 관한 원문 질문을 삶에 적용하기에서 함께 묻습니다.', x); });
-    if (!k.points.length && !k.main.length && !k.asks.length && !k.apply.length) add('원문 문장', '옮길 만한 번호 항목·질문·문장을 찾지 못했습니다.');
+    var g = groups(text);
+    GROUPS.forEach(function (name) {
+      g[name].forEach(function (x) { add('4단계 ' + name, '원문 문장을 ' + name + ' 그룹으로 나눠 보여 줍니다.', x); });
+    });
+    if (!GROUPS.some(function (name) { return g[name].length; })) add('원문 문장', '옮길 만한 문장을 찾지 못했습니다.');
     st.refs.filter(function (r) { return r !== o.ref; }).forEach(function (r) { add('4단계 관련 말씀', '자료에 적힌 장절 표기만 옮깁니다.', r); });
     if (o.interest) add('1단계 선택 질문', '직접 적은 관심사 "' + o.interest + '"를 넣습니다.');
     add('그 밖의 질문·해설·기도문', '앱이 준비한 틀입니다. 위에 없는 원문 내용은 교재에 넣지 않습니다.');
@@ -138,16 +135,16 @@
     var p = PASSAGES.filter(function (x) { return x.ref === o.ref; })[0];
     var topic = o.topic, newbie = o.level === '타문화' || o.level === '초신자', deep = o.level === '성숙';
     var refs = st.refs.filter(function (r) { return r !== o.ref; });
-    var k = keyPoints(st.text, topic);
+    
     return [
       { name: '마음 열기', min: 5, say: '오늘은 편안하게 이야기 나눠요. 대답하기 어려운 질문은 건너뛰어도 괜찮습니다.', core: ['지난 한 주 동안 감사했거나 기억에 남는 일은 무엇인가요?'], opt: ['요즘 마음의 날씨를 표현한다면 어떤가요?', o.interest ? '요즘 "' + o.interest + '"에 대해 어떤 생각을 하고 지내나요?' : '이번 주에 잠시 쉼이 되었던 순간이 있었나요?'], next: '그럼 오늘의 주제를 함께 살펴볼까요?' },
-      { name: '주제 이야기', min: 10, say: '자료의 핵심을 1분 안에 소개하고, 서로의 첫인상을 나눕니다.', points: k.points.map(function (x) { return x.join(' '); }), summary: k.main, core: ['"' + topic + '"라는 주제를 들으면 가장 먼저 어떤 생각이나 장면이 떠오르나요?'], opt: ['이 주제에서 공감되는 점과 고개가 갸웃해지는 점은 무엇인가요?', newbie ? '이 주제와 관련해 평소 궁금했던 것이 있나요?' : '이 주제에 대해 예전과 생각이 달라진 부분이 있나요?'], next: '각자의 경험으로 조금 더 들어가 볼게요.' },
-      { name: '경험 나누기', min: 10, asks: k.asks, say: 'A와 B가 약 5분씩 번갈아 이야기합니다. 듣는 사람은 조언보다 공감하며 듣습니다.', core: ['"' + topic + '"와 관련해 기억나는 나의 경험이 있나요? (나누고 싶은 만큼만)'], opt: ['그때 마음이 어땠는지 조금 더 이야기해 주실 수 있나요?', '그 경험에서 힘이 되었던 사람이나 말이 있었나요?'], next: '이런 우리의 이야기를 가지고 예수님을 만나 볼까요?' },
-      { name: '예수님 만나기', min: 15, say: '본문을 함께 읽고(3분), 관찰하고 의미를 찾은 뒤(10분), 정리합니다(2분).', passage: { ref: o.ref, version: o.version, text: String(o.passageText || '').trim(), zh: String(o.passageZh || '').trim(), zhAnnot: o.zhAnnot || '', zhCredit: o.zhCredit || '', summary: p ? p.summary : '', context: p ? p.context : '', related: refs },
+      { name: '주제 이야기', min: 10, say: '자료의 핵심을 1분 안에 소개하고, 서로의 첫인상을 나눕니다.', core: ['"' + topic + '"라는 주제를 들으면 가장 먼저 어떤 생각이나 장면이 떠오르나요?'], opt: ['이 주제에서 공감되는 점과 고개가 갸웃해지는 점은 무엇인가요?', newbie ? '이 주제와 관련해 평소 궁금했던 것이 있나요?' : '이 주제에 대해 예전과 생각이 달라진 부분이 있나요?'], next: '각자의 경험으로 조금 더 들어가 볼게요.' },
+      { name: '경험 나누기', min: 10, say: 'A와 B가 약 5분씩 번갈아 이야기합니다. 듣는 사람은 조언보다 공감하며 듣습니다.', core: ['"' + topic + '"와 관련해 기억나는 나의 경험이 있나요? (나누고 싶은 만큼만)'], opt: ['그때 마음이 어땠는지 조금 더 이야기해 주실 수 있나요?', '그 경험에서 힘이 되었던 사람이나 말이 있었나요?'], next: '이런 우리의 이야기를 가지고 예수님을 만나 볼까요?' },
+      { name: '예수님 만나기', min: 15, groups: groups(st.text), say: '본문을 함께 읽고(3분), 관찰하고 의미를 찾은 뒤(10분), 정리합니다(2분).', passage: { ref: o.ref, version: o.version, text: String(o.passageText || '').trim(), zh: String(o.passageZh || '').trim(), zhAnnot: o.zhAnnot || '', zhCredit: o.zhCredit || '', summary: p ? p.summary : '', context: p ? p.context : '', related: refs },
         core: ['관찰: 이 본문에서 예수님은 무엇을 말씀하시거나 행하셨나요?', '의미: 그 말씀과 행동에서 예수님의 어떤 마음을 발견하나요?'],
         opt: [newbie ? '본문에서 처음 알게 되었거나 낯설게 느껴진 부분은 무엇인가요?' : '등장하는 사람 가운데 지금의 나는 누구와 가장 비슷한가요?', deep ? '이 본문은 예수님의 십자가와 부활을 아는 우리에게 어떻게 다가오나요?' : '예수님께 직접 묻고 싶은 것이 있다면 무엇인가요?'],
         note: p ? p.note : '참고 해설이 준비되지 않은 본문입니다. 앞뒤 문맥을 함께 읽어 보세요.', next: '발견한 것을 이번 주 우리의 삶으로 가져가 볼게요.' },
-      { name: '삶에 적용하기', min: 15, asks: k.apply, say: '각자 깨달은 것과 이번 주에 해 볼 작은 실천을 나눕니다.', core: ['오늘 말씀을 따라 이번 주에 해 볼 작은 실천 한 가지는 무엇인가요?'], opt: ['그 실천을 언제, 어디에서, 누구와 해 볼 수 있을까요?', '서로에게 어떤 격려를 해 주고 싶나요?'], inputs: [['적용(참여자)', '무엇을 / 언제 / 어떻게'], ['적용(인도자)', '무엇을 / 언제 / 어떻게'], ['서로에게 전할 격려', '']], next: '마지막으로 함께 기도하며 마칩니다.' },
+      { name: '삶에 적용하기', min: 15, say: '각자 깨달은 것과 이번 주에 해 볼 작은 실천을 나눕니다.', core: ['오늘 말씀을 따라 이번 주에 해 볼 작은 실천 한 가지는 무엇인가요?'], opt: ['그 실천을 언제, 어디에서, 누구와 해 볼 수 있을까요?', '서로에게 어떤 격려를 해 주고 싶나요?'], inputs: [['적용(참여자)', '무엇을 / 언제 / 어떻게'], ['적용(인도자)', '무엇을 / 언제 / 어떻게'], ['서로에게 전할 격려', '']], next: '마지막으로 함께 기도하며 마칩니다.' },
       { name: '기도와 마무리', min: 5, say: '한 문장 소감을 나누고, 원하는 사람만 기도합니다.', core: ['오늘 발견한 예수님의 모습을 한 문장으로 말한다면?'], opt: ['함께 기도했으면 하는 제목이 있나요?'], inputs: [['기도제목(참여자)', ''], ['기도제목(인도자)', '']], prayer: '주님, 오늘 나눈 이야기를 들어 주셔서 감사합니다. 말씀에서 만난 예수님의 마음을 기억하며 이번 주를 살게 해 주세요. 서로의 기도 제목을 돌보아 주세요. 예수님의 이름으로 기도합니다. 아멘.', next: '다음 만남에서는 이번 주 실천이 어땠는지부터 나눠 보세요.' }
     ];
   }
@@ -182,7 +179,7 @@
         stop();
         each('details', function (d) { d.open = true; });
         each('textarea', function (t) { var v = document.createElement('div'); v.className = 'val'; v.textContent = t.value || ' '; t.parentNode.insertBefore(v, t.nextSibling); });
-      } else each('details', function (d) { d.open = false; });
+      } else each('details', function (d) { d.open = !!d.closest('.groups'); });
       window.scrollTo(0, 0);
       if (on && lang.value) translate(lang.value);
     }
@@ -291,9 +288,6 @@
       var h = '<section class="step card" data-min="' + s.min + '"><h2>0' + (k + 1) + '. ' + esc(s.name) + ' (' + s.min + '분)</h2>' +
         '<div class="bar"><span class="timer"></span><button data-a="start">시작</button><button data-a="pause">일시정지</button><button data-a="reset">초기화</button></div>' +
         '<p class="say">' + esc(s.say) + '</p>';
-      if (s.points && s.points.length) h += '<div class="sub"><b>원문의 번호 항목</b>' + list(s.points) + '</div>';
-      if (s.summary && s.summary.length) h += '<div class="sub"><b>원문의 주요 문장</b>' + list(s.summary) + '</div>';
-      if (s.points && !s.points.length && !s.summary.length) h += '<p class="sub">입력 자료에서 옮길 문장을 찾지 못했습니다. 주제를 말로 소개해 주세요.</p>';
       if (s.passage) {
         var p = s.passage;
         h += '<div class="sub"><p><b>중심 본문: ' + esc(p.ref) + '</b>' + (p.version ? ' (' + esc(p.version) + ')' : '') + (p.text || p.zh ? '' : '<br>성경을 펴서 본문을 직접 함께 읽어 주세요.') + '</p>' +
@@ -303,8 +297,8 @@
           (p.context ? '<p><b>배경과 문맥:</b> ' + esc(p.context) + '</p>' : '') +
           (p.related.length ? '<p><b>입력 자료의 관련 말씀:</b> ' + esc(p.related.join(', ')) + '</p>' : '') + '</div>';
       }
+      if (s.groups && GROUPS.some(function (n) { return s.groups[n].length; })) h += '<div class="sub groups"><b>원문 문장 나눠 보기</b>' + GROUPS.map(function (n) { return s.groups[n].length ? '<details open><summary>' + n + ' (' + s.groups[n].length + ')</summary>' + list(s.groups[n]) + '</details>' : ''; }).join('') + '</div>';
       h += s.core.map(function (q) { return '<p class="q">' + esc(q) + '</p>'; }).join('');
-      if (s.asks && s.asks.length) h += '<div class="sub"><b>원문의 질문</b>' + list(s.asks) + '</div>';
       h += '<details><summary>선택 질문</summary>' + list(s.opt) + '</details>';
       if (s.note) h += '<details><summary>참고 해설 (대화 후 필요할 때만)</summary><p>' + esc(s.note) + '</p></details>';
       if (s.inputs) h += s.inputs.map(function (x, n) { var id = 'i' + k + '-' + n; return '<label for="' + id + '">' + esc(x[0]) + '</label><textarea id="' + id + '" placeholder="' + esc(x[1]) + '"></textarea>'; }).join('') + '<p class="sub note-input">적은 내용은 저장하거나 전송하지 않습니다. 화면을 닫으면 사라집니다.</p>';
