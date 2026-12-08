@@ -23,6 +23,9 @@
 .blk .bh .sp{flex:1}
 .blk button{font-size:.75rem;padding:.2rem .5rem}
 .blk.low{background:var(--warn-bg)}
+.card.homebox{border-width:2px;margin:.9rem 0}
+.card.homebox h2{font-size:1.05rem;margin:0 0 .4rem;word-break:keep-all}
+.card.homebox p{margin:0 0 .6rem;word-break:keep-all}
 .filebox{border:2px dashed var(--line);border-radius:.9rem;padding:1.2rem;text-align:center;background:var(--card)}
 .filebox input[type=file]{max-width:100%}
 .filebox p{font-size:.72rem;color:var(--sub);margin:.5rem 0 0}

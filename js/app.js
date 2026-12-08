@@ -72,7 +72,7 @@
   };
 
   /* ---------- 플레이어 템플릿 ---------- */
-  var assets = null, ASSET_V = '20261208a'; // 새 버전을 올릴 때 index.html의 ?v= 값과 함께 바꾼다(브라우저 캐시 방지)
+  var assets = null, ASSET_V = '20261208b'; // 새 버전을 올릴 때 index.html의 ?v= 값과 함께 바꾼다(브라우저 캐시 방지)
   function playerAssets() {
     if (!assets) assets = Promise.all(['player/player.css', 'player/player.js'].map(function (u) { return fetch(u + '?v=' + ASSET_V).then(function (r) { if (!r.ok) throw new Error(u); return r.text(); }); }))
       .then(function (a) { return { css: a[0], js: a[1] }; })
@@ -110,7 +110,7 @@
   }
 
   /* ---------- 상태 ---------- */
-  var tab = 'new', more = false, books = [], docs = [];
+  var tab = 'home', more = false, books = [], docs = [];
   var W = newWizard();
   function newWizard() { return { files: [], doc: null, starts: {}, busy: false, ctrl: null, prog: null, error: '', encoding: 'auto', skip: {}, meta: { title: '', audience: '장년 소그룹', pattern: '장년 소그룹', showAnswers: true, minutes: 60, people: '4~7명', version: '' }, aiErrors: [], aiWarnings: [], aiRaw: '', preview: false, method: '', result: null, openBlocks: false }; }
   function refresh() {
@@ -131,15 +131,15 @@
           if (W.busy) return;
           if (W.result && !window.confirm('처음 화면으로 돌아갈까요? 방금 만든 교재는 저장되어 있습니다.')) return;
           if (!W.result && W.doc && !window.confirm('처음 화면으로 돌아갈까요? 지금 작업 중인 내용은 사라집니다.')) return;
-          W = newWizard(); tab = 'new'; more = false; render(); window.scrollTo(0, 0);
+          W = newWizard(); tab = 'home'; more = false; render(); window.scrollTo(0, 0);
         } }),
-        h('button', { type: 'button', class: 'ghost sym moreb', 'aria-label': '자료집 · 안내 ' + (open ? '숨기기' : '보기'), 'aria-expanded': open ? 'true' : 'false', text: open ? '✕' : '⋯', onclick: function () { more = !open; tab = 'new'; render(); } }))),
+        h('button', { type: 'button', class: 'ghost sym moreb', 'aria-label': '자료집 · 안내 ' + (open ? '숨기기' : '보기'), 'aria-expanded': open ? 'true' : 'false', text: open ? '✕' : '⋯', onclick: function () { more = !open; tab = 'home'; render(); } }))),
       h('span', { class: 'meta', text: '기존 성경공부 교재를 4단계 질문 중심 자료로 바꾸고, 모바일 HTML로 학습·공유합니다.' })));
     if (open) add(root, h('div', { class: 'tabs', role: 'tablist' }, [['lib', '자료집'], ['help', '안내']].map(function (t) { return h('button', { type: 'button', role: 'tab', 'aria-selected': tab === t[0] ? 'true' : 'false', class: tab === t[0] ? 'on' : '', text: t[1], onclick: function () { tab = t[0]; render(); window.scrollTo(0, 0); } }); })));
     if (!idbOk) add(root, h('div', { class: 'note', text: '이 브라우저에서는 저장소(IndexedDB)를 사용할 수 없습니다. 교재는 이 화면을 닫으면 사라지니 HTML로 내려받아 보관하세요.' }));
-    ({ lib: viewLib, new: viewNew, help: viewHelp, pray: viewPray, one: viewOne })[tab]();
-    add(root, h('nav', { class: 'bot appnav', 'aria-label': '주 메뉴' }, [['home', '홈'], ['one', '일대일나눔'], ['book', '자료집'], ['pray', '기도제목']].map(function (t) {
-      var on = (t[0] === 'home' && tab === 'new') || (t[0] === 'one' && tab === 'one') || (t[0] === 'book' && tab === 'lib') || (t[0] === 'pray' && tab === 'pray');
+    ({ home: viewHome, lib: viewLib, new: viewNew, help: viewHelp, pray: viewPray, one: viewOne })[tab]();
+    add(root, h('nav', { class: 'bot appnav', 'aria-label': '주 메뉴' }, [['home', '홈'], ['ranch', '목장모임'], ['one', '일대일나눔'], ['book', '자료집'], ['pray', '기도제목']].map(function (t) {
+      var on = (t[0] === 'home' && tab === 'home') || (t[0] === 'ranch' && tab === 'new') || (t[0] === 'one' && tab === 'one') || (t[0] === 'book' && tab === 'lib') || (t[0] === 'pray' && tab === 'pray');
       return h('button', { type: 'button', 'aria-current': on ? 'page' : null, text: t[1], onclick: function () { navGo(t[0]); } });
     })));
     window.scrollTo(0, y);
@@ -155,7 +155,8 @@
   }
   function navGo(t) {
     if (W.busy) return;
-    if (t === 'home') { tab = 'new'; more = false; render(); window.scrollTo(0, 0); return; }
+    if (t === 'home') { tab = 'home'; more = false; render(); window.scrollTo(0, 0); return; }
+    if (t === 'ranch') { tab = 'new'; more = false; render(); window.scrollTo(0, 0); return; }
     if (t === 'book') { tab = 'lib'; render(); window.scrollTo(0, 0); return; }
     if (t === 'one') { tab = 'one'; more = false; render(); window.scrollTo(0, 0); return; }
     if (t === 'pray') { tab = 'pray'; more = false; render(); window.scrollTo(0, 0); return; }
@@ -425,6 +426,16 @@
   /* ---------- 새 교재: 파일 등록 → 원문 확인 → 학습 설정 → 변환(예상 결과 → A/B 선택) → 결과 HTML ---------- */
   var STAGES = ['도입', '관찰과 심화', '깊이 파고들기', '마무리'];
   var KIND = { rule: '규칙 기반 초안(AI 분석 아님)', ai: '외부 AI 변환 결과(검증 통과 · 검토 필요)', sample: '예시 교재', manual: '직접 편집' };
+  /* 홈: 두 가지 교재 만들기를 안내한다 */
+  function viewHome() {
+    function box(title, text, label, to) {
+      return h('div', { class: 'card homebox' }, h('h2', { text: title }), h('p', { text: text }), h('div', { class: 'row one' }, btn(label, function () { navGo(to); }, 'primary')));
+    }
+    add(root, h('section', { class: 'step first' },
+      box('1. 목장 모임을 위한 모바일용 목장교재 만들기', '목장모임지·성경공부 교재 파일을 첨부하면 질문 중심의 모바일 교재를 만듭니다. 만든 교재는 자료집에 저장하고 카카오톡으로 공유할 수 있습니다.', '목장모임으로 가기', 'ranch'),
+      box('2. 일대일 양육용 모바일용 교재 만들기', '글·파일·사진을 넣으면 예수님 중심의 60분 일대일 대화 교재를 만듭니다. 만든 교재는 미리 보고 카카오톡으로 공유할 수 있습니다.', '일대일나눔으로 가기', 'one'),
+      installUi()));
+  }
   function viewNew() {
     if (W.result) return stepResult();
     stepFile(); if (W.doc) { stepPreview(); stepMeta(); stepGenerate(); }
@@ -443,15 +454,14 @@
     var enc = select([['auto', '인코딩 자동 (UTF-8 우선)'], ['utf-8', 'UTF-8'], ['euc-kr', 'EUC-KR / CP949'], ['utf-16le', 'UTF-16 LE']], W.encoding);
     enc.addEventListener('change', function () { W.encoding = enc.value; });
     var fs = W.files, f = fs[0], isText = f && /\.(md|txt)$/i.test(f.name), total = fs.reduce(function (a, x) { return a + x.size; }, 0);
-    add(root, h('section', { class: 'step first' }, h('h2', { text: '1. 모바일 성경교재 만들기' }),
+    add(root, h('section', { class: 'step first' }, h('h2', { text: '모바일용 목장교재 만들기' }),
       h('div', { class: 'filebox' }, input, h('p', { class: 'lead', text: '성경공부 교재 파일을 첨부하세요 (예: 목장모임지, 전도지, 성경공부교재 파일 등)' }), h('p', { class: 'fmt', text: '(지원 양식: PDF · DOCX · HWPX · MD · TXT · JPG · PNG)' }),
         f ? h('p', null, h('strong', { text: f.name + (fs.length > 1 ? ' 외 ' + (fs.length - 1) + '개' : '') }), h('span', { class: 'meta', text: '크기 ' + size(total) })) : null,
         f ? h('div', { class: 'row fview' }, btn('파일 보기', viewFiles)) : null),
       h('div', { class: 'meta', text: '파일을 고르면 바로 분석합니다. 사진(JPG·PNG)은 글자 인식으로 읽으며 여러 장을 함께 고를 수 있습니다. 파일은 이 기기 안에서만 처리합니다.' }),
       isText ? field('텍스트 인코딩', enc) : null,
       W.error ? h('div', { class: 'note', role: 'alert' }, W.error, f ? h('div', { class: 'row' }, btn('재시도', analyze)) : null) : null,
-      h('div', { 'data-prog': '1' }, progressUi()),
-      installUi()));
+      h('div', { 'data-prog': '1' }, progressUi())));
   }
   /* 고른 파일을 그대로 보여 준다: 사진·PDF·글은 원본, DOCX·HWPX는 읽어 낸 본문 */
   function viewFiles() {
@@ -604,7 +614,7 @@
 
   /* ---------- 안내 ---------- */
   function viewHelp() {
-    add(root, [h('div', { class: 'card' }, h('h2', { text: '사용 순서' }), h('ol', null, ['새 교재 만들기에서 파일(문서 또는 사진)을 고르면 바로 분석합니다.', '학습 설정에서 대상을 고르면 그에 맞는 질문 형태가 정해집니다.', '"질문중심교재 변환"을 눌러 예상 결과를 확인하고 "최종 만들기"를 누릅니다.', '완성된 HTML을 미리보기·외부공유·저장하거나, 내 교재에서 학습합니다.'].map(function (t) { return h('li', { text: t }); }))),
+    add(root, [h('div', { class: 'card' }, h('h2', { text: '사용 순서' }), h('ol', null, ['목장모임 메뉴에서 파일(문서 또는 사진)을 고르면 바로 분석합니다.', '학습 설정에서 대상을 고르면 그에 맞는 질문 형태가 정해집니다.', '"질문중심교재 변환"을 눌러 예상 결과를 확인하고 "최종 만들기"를 누릅니다.', '완성된 HTML을 미리보기·외부공유·저장하거나, 내 교재에서 학습합니다.'].map(function (t) { return h('li', { text: t }); }))),
     h('div', { class: 'card' }, h('h2', { text: '알아 둘 점' }), h('ul', null, [
       '문서 분석은 브라우저 안에서 이루어지며 문서를 외부로 보내지 않습니다.',
       '교재는 AI 분석이 아닌 규칙 기반 초안으로 만들어집니다. "수정보완"에서 본문에 맞게 고칠 수 있습니다.',
@@ -619,7 +629,7 @@
   }
 
   var installEvt = null;
-  window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); installEvt = e; if (tab === 'new' && !W.busy && !W.doc && !W.result) render(); });
+  window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); installEvt = e; if (tab === 'home') render(); });
   window.addEventListener('appinstalled', function () { installEvt = null; toast('앱으로 설치했습니다. 홈 화면에서 여세요.'); render(); });
   if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () {}); });
   /* 공유 메뉴로 받은 파일: 교재 파일(.html·.json)은 목록에 저장하고, 그 밖의 파일은 새 교재 만들기로 넘긴다 */

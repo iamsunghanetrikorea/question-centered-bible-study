@@ -23,7 +23,7 @@
     { ref: '요한복음 20:19~29', topic: '의심과 부활', keys: ['부활', '의심', '확신'], summary: '부활하신 예수님은 두려워하던 제자들에게 평강을 전하시고, 의심하던 도마에게 손을 내밀어 보이십니다.', context: '문을 닫고 있던 제자들에게 찾아오신 장면입니다.', note: '예수님은 의심하는 사람을 내치지 않고 다시 찾아오십니다.', message: '의심과 두려움 속에 찾아오시는 부활의 예수님을 만난다.' },
     { ref: '누가복음 23:32~43', topic: '십자가', keys: ['십자가', '대속', '죄', '고난주간'], summary: '십자가에 달리신 예수님은 곁의 한 행악자가 기억해 달라고 하자 오늘 함께 낙원에 있으리라고 말씀하십니다.', context: '골고다에서 두 행악자와 함께 못 박히신 때입니다. (34절의 용서 기도는 일부 사본에 없습니다.)', note: '아무것도 내세울 것 없는 사람에게도 열려 있는 은혜를 보게 합니다.', message: '십자가의 예수님 안에 누구에게나 열린 은혜가 있다.' }
   ];
-  var LEVELS = [['혼합', '신앙 수준 혼합'], ['처음', '처음 접함'], ['초신자', '초신자'], ['일반', '일반 신자'], ['성숙', '성숙한 신자']];
+  var LEVELS = [['타문화', '타문화권'], ['초신자', '초신자'], ['일반', '일반 신자'], ['성숙', '성숙한 신자']];
   var GOSPEL = /^(마태복음|마가복음|누가복음|요한복음)/;
 
   function newState() {
@@ -80,7 +80,7 @@
     var topic = quoted ? quoted[1] : first.replace(/^[#\s•·\-\d.]+/, '').slice(0, 30) || p.topic;
     return {
       title: '예수님과 함께 나누는 "' + topic + '"', topic: topic, ref: gospelRef || p.ref, message: (known || !gospelRef) ? p.message : '이 말씀에서 예수님의 마음을 발견하고 삶으로 옮긴다.',
-      level: '혼합', interest: '', version: '', matched: !!(gospelRef || g)
+      level: '일반', interest: '', version: '', matched: !!(gospelRef || g)
     };
   }
 
@@ -89,7 +89,7 @@
 
   function steps(o, st) {
     var p = PASSAGES.filter(function (x) { return x.ref === o.ref; })[0];
-    var topic = o.topic, newbie = o.level === '처음' || o.level === '초신자', deep = o.level === '성숙';
+    var topic = o.topic, newbie = o.level === '타문화' || o.level === '초신자', deep = o.level === '성숙';
     var refs = st.refs.filter(function (r) { return r !== o.ref; });
     var summary = sentences(st.text).slice(0, 3);
     return [
@@ -100,37 +100,143 @@
         core: ['관찰: 이 본문에서 예수님은 무엇을 말씀하시거나 행하셨나요?', '의미: 그 말씀과 행동에서 예수님의 어떤 마음을 발견하나요?'],
         opt: [newbie ? '본문에서 처음 알게 되었거나 낯설게 느껴진 부분은 무엇인가요?' : '등장하는 사람 가운데 지금의 나는 누구와 가장 비슷한가요?', deep ? '이 본문은 예수님의 십자가와 부활을 아는 우리에게 어떻게 다가오나요?' : '예수님께 직접 묻고 싶은 것이 있다면 무엇인가요?'],
         note: p ? p.note : '참고 해설이 준비되지 않은 본문입니다. 앞뒤 문맥을 함께 읽어 보세요.', next: '발견한 것을 이번 주 우리의 삶으로 가져가 볼게요.' },
-      { name: '삶에 적용하기', min: 15, say: '각자 깨달은 것과 이번 주에 해 볼 작은 실천을 나눕니다.', core: ['오늘 말씀을 따라 이번 주에 해 볼 작은 실천 한 가지는 무엇인가요?'], opt: ['그 실천을 언제, 어디에서, 누구와 해 볼 수 있을까요?', '서로에게 어떤 격려를 해 주고 싶나요?'], inputs: [['A의 실천', '무엇을 / 언제 / 어떻게'], ['B의 실천', '무엇을 / 언제 / 어떻게'], ['서로에게 전할 격려', '']], next: '마지막으로 함께 기도하며 마칩니다.' },
-      { name: '기도와 마무리', min: 5, say: '한 문장 소감을 나누고, 원하는 사람만 기도합니다.', core: ['오늘 발견한 예수님의 모습을 한 문장으로 말한다면?'], opt: ['함께 기도했으면 하는 제목이 있나요?'], inputs: [['A의 기도 제목', ''], ['B의 기도 제목', '']], prayer: '주님, 오늘 나눈 이야기를 들어 주셔서 감사합니다. 말씀에서 만난 예수님의 마음을 기억하며 이번 주를 살게 해 주세요. 서로의 기도 제목을 돌보아 주세요. 예수님의 이름으로 기도합니다. 아멘.', next: '다음 만남에서는 이번 주 실천이 어땠는지부터 나눠 보세요.' }
+      { name: '삶에 적용하기', min: 15, say: '각자 깨달은 것과 이번 주에 해 볼 작은 실천을 나눕니다.', core: ['오늘 말씀을 따라 이번 주에 해 볼 작은 실천 한 가지는 무엇인가요?'], opt: ['그 실천을 언제, 어디에서, 누구와 해 볼 수 있을까요?', '서로에게 어떤 격려를 해 주고 싶나요?'], inputs: [['적용(참여자)', '무엇을 / 언제 / 어떻게'], ['적용(인도자)', '무엇을 / 언제 / 어떻게'], ['서로에게 전할 격려', '']], next: '마지막으로 함께 기도하며 마칩니다.' },
+      { name: '기도와 마무리', min: 5, say: '한 문장 소감을 나누고, 원하는 사람만 기도합니다.', core: ['오늘 발견한 예수님의 모습을 한 문장으로 말한다면?'], opt: ['함께 기도했으면 하는 제목이 있나요?'], inputs: [['기도제목(참여자)', ''], ['기도제목(인도자)', '']], prayer: '주님, 오늘 나눈 이야기를 들어 주셔서 감사합니다. 말씀에서 만난 예수님의 마음을 기억하며 이번 주를 살게 해 주세요. 서로의 기도 제목을 돌보아 주세요. 예수님의 이름으로 기도합니다. 아멘.', next: '다음 만남에서는 이번 주 실천이 어땠는지부터 나눠 보세요.' }
     ];
   }
 
   var PAGE_CSS = ':root{--fs:18px}*{box-sizing:border-box}body{margin:0;background:#f6f3ec;color:#1f241b;font-family:-apple-system,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif;font-size:var(--fs);line-height:1.7;word-break:keep-all;overflow-wrap:anywhere}' +
     'header,main,footer{max-width:42rem;margin:0 auto;padding:.9rem}h1{font-size:1.35em;margin:.2em 0}h2{font-size:1.2em;margin:.2em 0 .5em;color:#2f5d46}table{width:100%;border-collapse:collapse;font-size:.9em}td{border-bottom:1px solid #d9d3c3;padding:.25em .3em}' +
     'button,select{font:inherit;font-size:.9em;min-height:44px;min-width:44px;border:1px solid #d9d3c3;background:#fffdf8;color:#1f241b;border-radius:.6em;padding:.3em .7em;cursor:pointer}button.p{background:#2f5d46;color:#fff;border-color:#2f5d46}' +
-    '.bar{display:flex;flex-wrap:wrap;gap:.4em;align-items:center;margin:.5em 0}.card{background:#fffdf8;border:1px solid #d9d3c3;border-radius:.9em;padding:.9em;margin:.6em 0}.q{font-size:1.2em;font-weight:700;margin:.5em 0}.say,.sub{color:#555d4e;font-size:.95em}' +
+    '.bar{display:flex;flex-wrap:wrap;gap:.4em;align-items:center;margin:.5em 0}#sel{flex:1 1 100%}.top{position:sticky;top:0;z-index:5;background:#fffdf8;border-bottom:1px solid #d9d3c3;padding:.35rem .4rem}.tools{display:flex;gap:.25em;justify-content:center;max-width:42rem;margin:0 auto}.tools button,.tools select{font-size:.8em;padding:.2em .35em;white-space:nowrap}.tools select{width:6.2em}body.embed .solo{display:none}#end{display:none;max-width:42rem;margin:0 auto;padding:0 .9rem 1.6rem}#end button{width:100%}body.last #end{display:block}body.doc #end{display:none}.card{background:#fffdf8;border:1px solid #d9d3c3;border-radius:.9em;padding:.9em;margin:.6em 0}.q{font-size:1.2em;font-weight:700;margin:.5em 0}.say,.sub{color:#555d4e;font-size:.95em}' +
     'details{border:1px solid #d9d3c3;border-radius:.7em;padding:.2em .7em;margin:.5em 0;background:#fff}summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-weight:700}label{display:block;font-weight:700;margin-top:.6em}textarea{width:100%;font:inherit;border:1px solid #c9c3b2;border-radius:.6em;padding:.5em;min-height:4.5em}' +
-    '.timer{font-size:1.3em;font-weight:700;font-variant-numeric:tabular-nums;min-width:3.6em}.timer.end{color:#a33}section.step{display:none}section.step.on,body.all section.step{display:block}' +
-    '@media print{.bar,button,select{display:none}section.step{display:block!important;break-inside:avoid}body{background:#fff}}';
+    '.timer{font-size:1.3em;font-weight:700;font-variant-numeric:tabular-nums;min-width:3.6em}.timer.end{color:#a33}section.step{display:none}section.step.on{display:block}' +
+    '.tr{display:block;width:100%;color:#2f5d46;font-weight:400;margin:.15em 0 0}.tr.ruby{line-height:2.2}rt{font-size:.6em;color:#555d4e}summary{flex-wrap:wrap}#msg{font-size:.8em;color:#555d4e;text-align:center}.val{white-space:pre-wrap;border-bottom:1px solid #d9d3c3;min-height:1.7em}#back{display:none}' +
+    'body.doc section.step{display:block}body.doc .bar,body.doc #nav,body.doc textarea,body.doc .note-input{display:none}body.doc #back{display:flex;justify-content:center;margin-top:.3em}' +
+    '@media print{.top,.bar,#end,button,select,#msg{display:none!important}section.step{display:block!important;break-inside:avoid}body{background:#fff}}';
 
-  var PAGE_JS = '(function(){var S=[].slice.call(document.querySelectorAll("section.step")),sel=document.getElementById("sel"),i=0,fs=18,left=[],run=null,end=0;' +
-    'S.forEach(function(s){left.push(+s.dataset.min*60)});' +
-    'function fmt(n){return ("0"+Math.floor(n/60)).slice(-2)+":"+("0"+n%60).slice(-2)}' +
-    'function draw(){S.forEach(function(s,k){var t=s.querySelector(".timer");t.textContent=left[k]?fmt(left[k]):"시간 됨";t.className="timer"+(left[k]?"":" end")})}' +
-    'function stop(){if(run){clearInterval(run.id);run=null}}' +
-    'function go(n){i=Math.max(0,Math.min(S.length-1,n));S.forEach(function(s,k){s.classList.toggle("on",k===i)});sel.value=i;window.scrollTo(0,0)}' +
-    'document.addEventListener("click",function(e){var b=e.target.closest("button");if(!b)return;var a=b.dataset.a,k=S.indexOf(b.closest("section.step"));' +
-    'if(a==="prev"){document.body.classList.remove("all");go(i-1)}if(a==="next"){document.body.classList.remove("all");go(i+1)}if(a==="all")document.body.classList.toggle("all");' +
-    'if(a==="small"||a==="big"){fs=Math.max(18,Math.min(30,fs+(a==="big"?2:-2)));document.documentElement.style.setProperty("--fs",fs+"px")}' +
-    'if(a==="print")window.print();' +
-    'if(a==="start"){stop();if(!left[k])return;end=Date.now()+left[k]*1000;run={k:k,id:setInterval(function(){left[k]=Math.max(0,Math.round((end-Date.now())/1000));draw();if(!left[k])stop()},500)}}' +
-    'if(a==="pause")stop();if(a==="reset"){if(run&&run.k===k)stop();left[k]=+S[k].dataset.min*60;draw()}' +
-    'if(a==="share")share()});' +
-    'sel.addEventListener("change",function(){document.body.classList.remove("all");go(+sel.value)});' +
-    'function share(){var t=document.getElementById("share").textContent;function copy(){function done(){alert("복사했습니다. 카카오톡 대화방에 붙여 넣으세요.")}function fb(){var a=document.createElement("textarea");a.value=t;document.body.appendChild(a);a.select();try{document.execCommand("copy");done()}catch(e){alert("복사하지 못했습니다.")}a.remove()}if(navigator.clipboard)navigator.clipboard.writeText(t).then(done,fb);else fb()}' +
-    'if(navigator.share)navigator.share({title:document.title,text:t}).catch(function(e){if(!e||e.name!=="AbortError")copy()});else copy()}' +
-    'window.addEventListener("beforeprint",function(){[].forEach.call(document.querySelectorAll("details"),function(d){d.open=true})});' +
-    'draw();go(0)})();';
+  /* 결과 파일 안에서 실행되는 코드. 글로 바꿔 넣으므로 바깥 변수를 쓰지 않는다. */
+  function pageScript() {
+    var S = [].slice.call(document.querySelectorAll('section.step')), sel = document.getElementById('sel'), lang = document.getElementById('lang'), msg = document.getElementById('msg');
+    var original = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+    if (window.parent !== window) document.body.classList.add('embed');
+    var next = document.querySelector('[data-a=next]'), i = 0, fs = 18, left = [], run = null, end = 0;
+    S.forEach(function (s) { left.push(+s.dataset.min * 60); });
+    function each(q, fn) { [].forEach.call(document.querySelectorAll(q), fn); }
+    function fmt(n) { return ('0' + Math.floor(n / 60)).slice(-2) + ':' + ('0' + n % 60).slice(-2); }
+    function draw() { S.forEach(function (s, k) { var t = s.querySelector('.timer'); t.textContent = left[k] ? fmt(left[k]) : '시간 됨'; t.className = 'timer' + (left[k] ? '' : ' end'); }); }
+    function stop() { if (run) { clearInterval(run.id); run = null; } }
+    function go(n) { i = Math.max(0, Math.min(S.length - 1, n)); S.forEach(function (s, k) { s.classList.toggle('on', k === i); }); sel.value = i; next.hidden = i === S.length - 1; document.body.classList.toggle('last', next.hidden); window.scrollTo(0, 0); }
+    /* 내용 미리보기: 전체 내용을 한 문서로 보여 준다. 적은 내용은 글로 옮겨 보인다. */
+    function doc(on) {
+      document.body.classList.toggle('doc', on);
+      each('.val', function (v) { v.remove(); });
+      if (on) {
+        stop();
+        each('details', function (d) { d.open = true; });
+        each('textarea', function (t) { var v = document.createElement('div'); v.className = 'val'; v.textContent = t.value || ' '; t.parentNode.insertBefore(v, t.nextSibling); });
+      } else each('details', function (d) { d.open = false; });
+      window.scrollTo(0, 0);
+    }
+    /* 카톡보내기: 파일로 열었을 때 쓴다. 처음 상태의 파일을 보내고, 안 되면 질문 글을 보낸다. */
+    function share() {
+      var text = document.getElementById('share').textContent, f = null;
+      try { f = new File([original], '예수님중심_일대일대화.html', { type: 'text/html' }); } catch (e) { }
+      function done() { msg.textContent = '대화 질문을 복사했습니다. 카카오톡 대화방에 붙여 넣으세요.'; }
+      function copy() {
+        function old() { var a = document.createElement('textarea'); a.value = text; document.body.appendChild(a); a.select(); try { document.execCommand('copy'); done(); } catch (e) { msg.textContent = '복사하지 못했습니다.'; } a.remove(); }
+        if (navigator.clipboard) navigator.clipboard.writeText(text).then(done, old); else old();
+      }
+      if (!navigator.share) { copy(); return; }
+      navigator.share(f && navigator.canShare && navigator.canShare({ files: [f] }) ? { files: [f], title: document.title } : { title: document.title, text: text })
+        .catch(function (e) { if (!e || e.name !== 'AbortError') copy(); });
+    }
+    /* 번역: 원문 아래에 번역문을 붙인다. 적어 넣은 내용은 보내지 않는다. */
+    var TARGETS = 'header h1,header > p,summary,td,h2,section.step p,section.step li,section.step label,section.step b + ul li,footer p,footer li';
+    var agreed = false, busy = false;
+    function load(src) { return new Promise(function (res, rej) { var s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = rej; document.head.appendChild(s); }); }
+    function gtx(text, tl) {
+      return fetch('https://translate.googleapis.com/translate_a/single?client=gtx&dt=t&sl=ko&tl=' + tl, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' }, body: 'q=' + encodeURIComponent(text) })
+        .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }).then(function (j) { return (j[0] || []).map(function (x) { return x[0] || ''; }).join('').trim(); });
+    }
+    function ruby(box, base, rt) { var r = document.createElement('ruby'), t = document.createElement('rt'); r.textContent = base; t.textContent = rt; r.appendChild(t); box.appendChild(r); }
+    function plain(box, s) { box.appendChild(document.createTextNode(s)); }
+    function annotator(tl) {
+      var base = 'https://cdn.jsdelivr.net/npm/';
+      if (tl === 'zh-CN') return load(base + 'pinyin-pro@3.19.6/dist/index.js').then(function () {
+        return function (box, text) { box.textContent = ''; window.pinyinPro.pinyin(text, { type: 'all' }).forEach(function (c) { if (c.isZh) ruby(box, c.origin, c.pinyin); else plain(box, c.origin); }); box.classList.add('ruby'); };
+      });
+      if (tl === 'ja') return load(base + 'kuromoji@0.1.2/build/kuromoji.js').then(function () {
+        return new Promise(function (res, rej) { window.kuromoji.builder({ dicPath: base + 'kuromoji@0.1.2/dict/' }).build(function (e, tk) { if (e) rej(e); else res(tk); }); });
+      }).then(function (tk) {
+        function hira(s) { return s.replace(/[\u30a1-\u30f6]/g, function (c) { return String.fromCharCode(c.charCodeAt(0) - 96); }); }
+        return function (box, text) {
+          box.textContent = '';
+          tk.tokenize(text).forEach(function (x) {
+            var s = x.surface_form;
+            if (!x.reading || !/[\u3400-\u9fff々]/.test(s)) { plain(box, s); return; }
+            var r = hira(x.reading), a = 0, b = 0;
+            while (a < s.length && s[a] === r[a]) a++;
+            while (b < s.length - a && s[s.length - 1 - b] === r[r.length - 1 - b]) b++;
+            plain(box, s.slice(0, a)); ruby(box, s.slice(a, s.length - b), r.slice(a, r.length - b)); plain(box, s.slice(s.length - b));
+          });
+          box.classList.add('ruby');
+        };
+      });
+      return Promise.resolve(null);
+    }
+    function translate(tl) {
+      if (busy) return;
+      if (!tl) { each('.tr', function (x) { x.remove(); }); msg.textContent = ''; return; }
+      if (!agreed && !window.confirm('대화 자료의 글을 온라인 자동 번역(Google 번역)으로 보내 번역합니다. 직접 적은 내용은 보내지 않습니다. 계속할까요?')) { lang.value = ''; return; }
+      agreed = true; busy = true; lang.disabled = true;
+      each('.tr', function (x) { x.remove(); });
+      var els = [].filter.call(document.querySelectorAll(TARGETS), function (el, k, all) { return [].indexOf.call(all, el) === k; });
+      var done = 0, bad = 0, boxes = [];
+      msg.textContent = '번역 중… 0/' + els.length;
+      function one(el) {
+        var c = el.cloneNode(true);
+        [].forEach.call(c.querySelectorAll('br'), function (b) { b.replaceWith('\n'); });
+        var text = c.textContent.trim(); if (!text) return Promise.resolve();
+        return gtx(text, tl).then(function (t) {
+          var box = document.createElement('span'); box.className = 'tr'; box.lang = tl; box.textContent = t; box.style.whiteSpace = 'pre-line'; el.appendChild(box); boxes.push(box);
+          msg.textContent = '번역 중… ' + (++done) + '/' + els.length;
+        }, function () { bad++; });
+      }
+      /* 여섯 개씩 함께 보낸다. */
+      var at = 0;
+      function worker() { return at < els.length ? one(els[at++]).then(worker) : Promise.resolve(); }
+      Promise.all([worker(), worker(), worker(), worker(), worker(), worker()]).then(function () {
+        msg.textContent = bad ? '일부를 번역하지 못했습니다. 인터넷 연결을 확인해 주세요.' : '자동 번역(참고용)';
+        if (!boxes.length || (tl !== 'zh-CN' && tl !== 'ja')) return;
+        msg.textContent = tl === 'ja' ? '후리가나 사전을 내려받는 중…' : '병음을 붙이는 중…';
+        return annotator(tl).then(function (fn) { boxes.forEach(function (b) { fn(b, b.textContent); }); msg.textContent = '자동 번역(참고용)'; }, function () { msg.textContent = '발음 표기를 불러오지 못했습니다.'; });
+      }).then(function () { busy = false; lang.disabled = false; });
+    }
+    document.addEventListener('click', function (e) {
+      var b = e.target.closest('button'); if (!b) return;
+      var a = b.dataset.a, k = S.indexOf(b.closest('section.step'));
+      if (a === 'prev') go(i - 1);
+      if (a === 'next') go(i + 1);
+      if (a === 'full') doc(true);
+      if (a === 'share') share();
+      if (a === 'back') { doc(false); go(i); }
+      if (a === 'small' || a === 'big') { fs = Math.max(18, Math.min(30, fs + (a === 'big' ? 2 : -2))); document.documentElement.style.setProperty('--fs', fs + 'px'); }
+      if (a === 'print') window.print();
+      if (a === 'start') { stop(); if (!left[k]) return; end = Date.now() + left[k] * 1000; run = { k: k, id: setInterval(function () { left[k] = Math.max(0, Math.round((end - Date.now()) / 1000)); draw(); if (!left[k]) stop(); }, 500) }; }
+      if (a === 'pause') stop();
+      if (a === 'reset') { if (run && run.k === k) stop(); left[k] = +S[k].dataset.min * 60; draw(); }
+    });
+    sel.addEventListener('change', function () { go(+sel.value); });
+    lang.addEventListener('change', function () { translate(lang.value); });
+    window.addEventListener('message', function (e) {
+      if (e.source !== window.parent || !e.data) return;
+      if (e.data.one === 'doc') { var on = !document.body.classList.contains('doc'); doc(on); if (!on) go(i); }
+      if (e.data.one === 'print') window.print();
+    });
+    window.addEventListener('beforeprint', function () { each('details', function (d) { d.open = true; }); });
+    draw(); go(0);
+  }
 
   function shareText(o, st) {
     var out = ['🤝 ' + o.title, '말씀: ' + o.ref, '핵심: ' + o.message, ''];
@@ -140,6 +246,7 @@
 
   function buildPage(o, st) {
     var S = steps(o, st), at = 0;
+    var LANGS = [['', '🌐 번역'], ['zh-CN', '中文'], ['en', 'English'], ['ja', '日本語'], ['vi', 'Tiếng Việt'], ['es', 'Español']];
     function list(a) { return '<ul>' + a.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>'; }
     var rows = S.map(function (s) { var a = at; at += s.min; return '<tr><td>' + ('0' + a).slice(-2) + '~' + ('0' + at).slice(-2) + '분</td><td>' + esc(s.name) + '</td></tr>'; }).join('');
     var body = S.map(function (s, k) {
@@ -157,23 +264,26 @@
       h += s.core.map(function (q) { return '<p class="q">' + esc(q) + '</p>'; }).join('');
       h += '<details><summary>선택 질문</summary>' + list(s.opt) + '</details>';
       if (s.note) h += '<details><summary>참고 해설 (대화 후 필요할 때만)</summary><p>' + esc(s.note) + '</p></details>';
-      if (s.inputs) h += s.inputs.map(function (x, n) { var id = 'i' + k + '-' + n; return '<label for="' + id + '">' + esc(x[0]) + '</label><textarea id="' + id + '" placeholder="' + esc(x[1]) + '"></textarea>'; }).join('') + '<p class="sub">적은 내용은 저장하거나 전송하지 않습니다. 화면을 닫으면 사라집니다.</p>';
+      if (s.inputs) h += s.inputs.map(function (x, n) { var id = 'i' + k + '-' + n; return '<label for="' + id + '">' + esc(x[0]) + '</label><textarea id="' + id + '" placeholder="' + esc(x[1]) + '"></textarea>'; }).join('') + '<p class="sub note-input">적은 내용은 저장하거나 전송하지 않습니다. 화면을 닫으면 사라집니다.</p>';
       if (s.prayer) h += '<details><summary>짧은 기도문 예시</summary><p>' + esc(s.prayer) + '</p></details>';
       return h + '<p class="say">➡ ' + esc(s.next) + '</p></section>';
     }).join('');
     var unread = st.unread.length ? '<p><b>읽지 못한 자료:</b> ' + esc(st.unread.join(', ')) + '</p>' : '';
     return '<!DOCTYPE html>\n<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">' +
-      '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'; script-src \'unsafe-inline\'">' +
+      '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'; script-src \'unsafe-inline\' https://cdn.jsdelivr.net; connect-src https://translate.googleapis.com https://cdn.jsdelivr.net">' +
       '<title>' + esc(o.title) + '</title><style>' + PAGE_CSS + '</style></head><body>' +
+      '<div class="top"><div class="tools"><button class="p solo" data-a="share">카톡보내기</button><select id="lang" aria-label="번역">' + LANGS.map(function (l) { return '<option value="' + l[0] + '">' + l[1] + '</option>'; }).join('') + '</select><button data-a="small" aria-label="글자 작게">A−</button><button data-a="big" aria-label="글자 크게">A+</button><button class="solo" data-a="print">인쇄/PDF</button></div><div id="msg" role="status"></div><div id="back"><button data-a="back">← 대화 화면으로</button></div></div>' +
       '<header><h1>' + esc(o.title) + '</h1><p><b>오늘의 말씀:</b> ' + esc(o.ref) + '<br><b>핵심 메시지:</b> ' + esc(o.message) + '<br><span class="sub">핵심 주제: ' + esc(o.topic) + ' · 2명 · 60분 · 준비물: 성경 또는 입력 자료</span></p>' +
       '<details><summary>60분 진행표</summary><table>' + rows + '</table></details>' +
       '<div class="bar"><select id="sel" aria-label="단계 선택">' + S.map(function (s, k) { return '<option value="' + k + '">' + (k + 1) + '. ' + esc(s.name) + '</option>'; }).join('') + '</select>' +
-      '<button data-a="all">전체 보기</button><button data-a="small" aria-label="글자 작게">A−</button><button data-a="big" aria-label="글자 크게">A+</button><button data-a="print">인쇄/PDF</button><button class="p" data-a="share">카톡공유</button></div></header>' +
-      '<main>' + body + '<div class="bar"><button data-a="prev">← 이전</button><button class="p" data-a="next">다음 →</button></div></main>' +
+      '</div></header>' +
+      '<main>' + body + '<div class="bar" id="nav"><button data-a="prev">← 이전</button><button class="p" data-a="next">다음 →</button></div></main>' +
       '<footer class="sub"><details><summary>진행 도움말</summary>' + list(['대화가 끊기면: "조금 더 이야기해 주실 수 있나요?"', '의견이 다르면: "그렇게 생각하게 된 이유가 궁금합니다."', '대답이 어렵다면: "이 질문은 건너뛰어도 좋습니다."', '시간이 부족하면 선택 질문을 생략하고 말씀·적용·마무리 시간을 지킵니다.', '상대의 이야기를 허락 없이 밖에 전하지 않습니다.', '용서나 화해를 이유로 위험한 관계로 돌아가라고 권하지 않습니다.']) + '</details>' +
       '<p><b>입력 자료:</b> ' + esc(st.sources.join(', ') || '직접 입력') + '</p>' + unread +
-      '<p>AI 분석이 아닌 규칙 기반 초안입니다. 본문 요약·해설·질문은 앱이 준비한 것이니 성경 본문과 대조해 주세요.</p></footer>' +
-      '<div id="share" hidden>' + esc(shareText(o, st)) + '</div><script>' + PAGE_JS + '<\/script></body></html>';
+      '<p>본문 요약·해설·질문은 앱이 준비한 것이니 성경 본문과 대조해 주세요.</p></footer>' +
+      '<div id="end"><button class="p" data-a="full">전체 보기</button></div>' +
+      '<div id="share" hidden>' + esc(shareText(o, st)) + '</div>' +
+      '<script>(' + pageScript.toString() + ')();<\/script></body></html>';
   }
 
   window.QBSOne = function (api) {
@@ -244,10 +354,13 @@
     }
     function preview() {
       var url = URL.createObjectURL(new Blob([st.result], { type: 'text/html;charset=utf-8' })), say = h('span', { class: 'sp', role: 'status' });
+      var fr = h('iframe', { src: url, title: st.opt.title, sandbox: 'allow-scripts allow-modals' });
       var o = h('div', { class: 'overlay' }, h('div', { class: 'obar' },
         btn('✕ 닫기', function () { o.remove(); URL.revokeObjectURL(url); }, 'primary'),
-        btn('카톡공유', function () { share(function (t) { say.textContent = t; api.toast(t); }); }), say),
-        h('div', { class: 'fw' }, h('iframe', { src: url, title: st.opt.title, sandbox: 'allow-scripts allow-modals' })));
+        btn('미리보기', function () { fr.contentWindow.postMessage({ one: 'doc' }, '*'); }),
+        btn('카톡공유', function () { share(function (t) { say.textContent = t; api.toast(t); }); }),
+        btn('인쇄/PDF', function () { fr.contentWindow.postMessage({ one: 'print' }, '*'); }), say),
+        h('div', { class: 'fw' }, fr));
       document.body.appendChild(o);
     }
 
@@ -326,7 +439,7 @@
           btn('미리보기', preview, 'primary'),
           btn('카톡공유', function () { share(function (t) { status.textContent = t; }); }, 'primary'),
           btn('HTML 저장', function () { api.download(FILE_NAME, st.result); status.textContent = '내려받았습니다.'; })), status,
-        h('div', { class: 'meta', text: 'AI 분석이 아닌 규칙 기반 초안입니다. 말씀과 질문을 확인한 뒤 사용하세요.' })));
+        h('div', { class: 'meta', text: '말씀과 질문을 확인한 뒤 사용하세요.' })));
     }
 
     return function view(root) {
