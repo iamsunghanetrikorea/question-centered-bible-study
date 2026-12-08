@@ -119,6 +119,7 @@ nav.appnav{position:fixed;left:0;right:0;bottom:0;z-index:40}
 .one-verse,.one-src{border:1px solid var(--line);border-left:4px solid var(--acc);border-radius:.5rem;background:var(--card);padding:.5rem .7rem;margin:.3rem 0 .6rem;max-height:13rem;overflow:auto;font-size:.9rem;white-space:pre-wrap}
 .one-verse p{margin:.2rem 0 .6rem}
 .one-verse p.zh{line-height:2.3}
+.one-verse .v{border-bottom:1px solid var(--line);padding:.2rem 0}.one-verse .v p{margin:0}
 .one-src mark{background:#fde68a;padding:0 .1rem}
 .one-trace ul{padding-left:1.1rem;margin:.3rem 0;font-size:.9rem}
 .one-trace li{margin:.35rem 0;word-break:keep-all;overflow-wrap:anywhere}

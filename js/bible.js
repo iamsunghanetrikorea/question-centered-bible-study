@@ -1,6 +1,7 @@
 /* 장절 표기에 맞는 성경 본문을 가져온다.
    - 중국어 당대역본(Biblica OCCB, CC BY-SA 4.0): data/ccb/ 에 함께 배포한다. 병음 포함.
-   - 개역개정(대한성서공회 저작권): 앱에 담지 않는다. 사용자가 가진 파일(nkrv.json)을 한 번 불러오면 이 기기에만 저장한다. */
+   - 개역개정(대한성서공회 저작권): 공개 저장소에는 담지 않는다(.gitignore). data/nkrv.json 이 있으면 자동으로 쓰고,
+     없으면 사용자가 가진 파일을 한 번 불러와 이 기기에만 저장한다. */
 (function () {
   'use strict';
   var ZH_CREDIT = '当代译本 · Biblica® 圣经当代译本开放资源 © Biblica, Inc. · CC BY-SA 4.0 (creativecommons.org/licenses/by-sa/4.0) · eBible.org · 병음 자동 표기';
@@ -69,7 +70,9 @@
   }
   var nk = null;
   function korean() {
-    if (!nk) nk = db('readonly', function (s) { return s.get('nkrv'); }).catch(function () { return null; });
+    if (!nk) nk = db('readonly', function (s) { return s.get('nkrv'); }).catch(function () { return null; }).then(function (d) {
+      return d || getJson('data/nkrv.json').then(function (x) { return x && x.id === 'nkrv' && x.books.length === 66 ? { books: x.books } : null; }).catch(function () { return null; });
+    });
     return nk;
   }
   function importKorean(file) {
@@ -95,7 +98,7 @@
   function box(h, onChange) {
     var state = h('p', { class: 'meta', text: '개역개정: 확인 중…' }), input = h('input', { type: 'file', accept: '.json,application/json', style: 'display:none', 'aria-hidden': 'true' });
     var b = h('button', { type: 'button', text: '개역개정 성경 파일 불러오기', onclick: function () { input.click(); } });
-    function show() { korean().then(function (d) { state.textContent = d ? '개역개정: 이 기기에 저장됨 ✓ (장절에 맞는 본문을 자동으로 넣습니다)' : '개역개정: 아직 없음 — 가지고 계신 nkrv.json 파일을 한 번 불러오면 이 기기에만 저장합니다.'; b.textContent = d ? '개역개정 파일 다시 불러오기' : '개역개정 성경 파일 불러오기'; }); }
+    function show() { korean().then(function (d) { state.textContent = d ? '개역개정: 사용 중 ✓ (장절에 맞는 본문을 자동으로 넣습니다)' : '개역개정: 아직 없음 — 가지고 계신 nkrv.json 파일을 한 번 불러오면 이 기기에만 저장합니다.'; b.textContent = d ? '개역개정 파일 다시 불러오기' : '개역개정 성경 파일 불러오기'; }); }
     input.addEventListener('change', function () {
       var f = input.files[0]; input.value = ''; if (!f) return;
       state.textContent = '개역개정을 저장하는 중…';
