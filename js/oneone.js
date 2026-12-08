@@ -173,7 +173,7 @@
     '.bar{display:flex;flex-wrap:wrap;gap:.4em;align-items:center;margin:.5em 0}#sel{flex:1 1 100%}.top{position:sticky;top:0;z-index:5;background:#fffdf8;border-bottom:1px solid #d9d3c3;padding:.35rem .4rem}.tools{display:flex;gap:.25em;justify-content:center;max-width:42rem;margin:0 auto}.tools button,.tools select{font-size:.8em;padding:.2em .35em;white-space:nowrap}.tools select{width:6.2em}body.embed .solo{display:none}#end{display:none;max-width:42rem;margin:0 auto;padding:0 .9rem 1.6rem}#end button{width:100%}body.last #end{display:block}body.doc #end{display:none}.card{background:#fffdf8;border:1px solid #d9d3c3;border-radius:.9em;padding:.9em;margin:.6em 0}.q{font-size:1.2em;font-weight:700;margin:.5em 0}.say,.sub{color:#555d4e;font-size:.95em}' +
     'details{border:1px solid #d9d3c3;border-radius:.7em;padding:.2em .7em;margin:.5em 0;background:#fff}summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-weight:700}label{display:block;font-weight:700;margin-top:.6em}textarea{width:100%;font:inherit;border:1px solid #c9c3b2;border-radius:.6em;padding:.5em;min-height:4.5em}' +
     '.timer{font-size:1.3em;font-weight:700;font-variant-numeric:tabular-nums;min-width:3.6em}.timer.end{color:#a33}section.step{display:none}section.step.on{display:block}' +
-    '.bible{color:#1f241b;background:#fff;border-left:4px solid #2f5d46;border-radius:.4em;padding:.6em .8em;margin:.5em 0}.bible.zh{line-height:2.3}.tr{display:block;width:100%;color:#2f5d46;font-weight:400;margin:.15em 0 0}.tr.ruby{line-height:2.2}rt{font-size:.6em;color:#555d4e}summary{flex-wrap:wrap}#msg{font-size:.8em;color:#555d4e;text-align:center}.val{white-space:pre-wrap;border-bottom:1px solid #d9d3c3;min-height:1.7em}#back{display:none}' +
+    '.bible{color:#1f241b;background:#fff;border-left:4px solid #2f5d46;border-radius:.4em;padding:.6em .8em;margin:.5em 0}.bible.zh{line-height:2.3}section.step p.credit{font-size:.65em;color:#6b7263;line-height:1.9;margin:.2em 0 .8em;word-break:normal}p.credit rt{font-size:.75em}.tr{display:block;width:100%;color:#2f5d46;font-weight:400;margin:.15em 0 0}.tr.ruby{line-height:2.2}rt{font-size:.6em;color:#555d4e}summary{flex-wrap:wrap}#msg{font-size:.8em;color:#555d4e;text-align:center}.val{white-space:pre-wrap;border-bottom:1px solid #d9d3c3;min-height:1.7em}#back{display:none}' +
     'body.doc section.step{display:block}body.doc .bar,body.doc #nav,body.doc textarea,body.doc .note-input{display:none}body.doc #back{display:flex;justify-content:center;margin-top:.3em}' +
     '@media print{.top,.bar,#end,button,select,#msg{display:none!important}section.step{display:block!important;break-inside:avoid}body{background:#fff}}';
 
@@ -308,8 +308,8 @@
       if (s.passage) {
         var p = s.passage;
         h += '<div class="sub"><p><b>중심 본문: ' + esc(p.ref) + '</b>' + (p.version ? ' (' + esc(p.version) + ')' : '') + (p.text || p.zh ? '' : '<br>성경을 펴서 본문을 직접 함께 읽어 주세요.') + '</p>' +
-          (p.text ? '<div class="bible">' + esc(p.text).replace(/\r?\n/g, '<br>') + '</div><p>성경 본문: 개역개정 (대한성서공회)</p>' : '') +
-          (p.zh ? '<div class="bible zh" lang="zh-Hans">' + esc(p.zhAnnot || p.zh).replace(/\[([^|\]]+)\|([^\]]*)\]/g, '<ruby>$1<rt>$2</rt></ruby>').replace(/\r?\n/g, '<br>') + '</div><p>중국어 본문: ' + esc(p.zhCredit) + '</p>' : '') +
+          (p.text ? '<div class="bible">' + esc(p.text).replace(/\r?\n/g, '<br>') + '</div><p class="credit">성경 본문: 개역한글 (대한성서공회, 1961)</p>' : '') +
+          (p.zh ? '<div class="bible zh" lang="zh-Hans">' + esc(p.zhAnnot || p.zh).replace(/\[([^|\]]+)\|([^\]]*)\]/g, '<ruby>$1<rt>$2</rt></ruby>').replace(/\r?\n/g, '<br>') + '</div><p class="credit">중국어 본문: ' + esc(p.zhCredit) + '</p>' : '') +
           (p.summary ? '<p><b>본문 요약(앱의 설명, 번역본 인용 아님):</b> ' + esc(p.summary) + '</p>' : '') +
           (p.context ? '<p><b>배경과 문맥:</b> ' + esc(p.context) + '</p>' : '') +
           (p.related.length ? '<p><b>입력 자료의 관련 말씀:</b> ' + esc(p.related.join(', ')) + '</p>' : '') + '</div>';
@@ -414,7 +414,7 @@
       window.QBSBible.passage(o.ref).then(function (r) {
         o.passageText = r && r.ko ? r.ko.text : ''; o.passageZh = r && r.zh ? r.zh.text : ''; o.zhAnnot = r && r.zh ? r.zh.annot : ''; o.zhCredit = r && r.zh ? r.zh.version : '';
         if (!r || (!r.ko && !r.zh)) first.push('이 장절의 본문을 찾지 못했습니다');
-        else if (!r.ko) first.push('개역개정 파일이 없어 우리말 본문은 넣지 않았습니다');
+        else if (!r.ko) first.push('이 장절의 우리말 본문은 넣지 못했습니다');
       }, function () { first.push('성경 본문을 불러오지 못했습니다'); })
         .then(function () { if (!langs.length) return { done: {}, notes: [] }; say('번역 준비 중…'); return T.many(pageTexts(buildPage(o, d)), langs, say); })
         .then(function (r) { done(r.done, r.notes); }, function (e) { done({}, [e.message || String(e)]); });
@@ -500,17 +500,6 @@
         add(traceBox, [h('ul', null, items.map(function (x) { return h('li', null, h('b', { text: (x.n ? '[' + x.n + '] ' : '') + x.use }), h('div', { text: x.how }), x.n ? h('div', { class: 'meta', text: '원문 ' + x.line + '번째 줄: “' + x.part + '”' }) : null); })),
           used.length ? h('details', null, h('summary', { text: '원문에서 반영한 부분 보기 (색칠한 곳)' }), view) : null]);
       }
-      /* 개역개정을 고르면, 아직 파일이 없을 때 파일 선택 창을 연다 */
-      var koReady = false;
-      var koIn = pickInput({ accept: '.json,application/json' }, function (files) {
-        var f = files[0]; if (!f) return;
-        window.QBSBible.importKorean(f).then(function () {
-          koReady = true; o.version = ver.value = '개역개정'; st.result = ''; drawVerse(); api.toast('개역개정을 이 기기에 저장했습니다.');
-        }, function (e) { api.toast(e.message || String(e)); });
-      });
-      var ver = select([['', '선택 안 함'], ['개역개정', '개역개정']], o.version);
-      ver.addEventListener('change', function () { o.version = ver.value; st.result = ''; if (ver.value && !koReady) koIn.click(); });
-      window.QBSBible.hasKorean().then(function (v) { koReady = v; });
       /* 중심 말씀의 본문을 바로 보여 준다 */
       function drawVerse() {
         var want = o.ref; verse.textContent = '본문을 불러오는 중…';
@@ -519,13 +508,13 @@
           verse.textContent = '';
           if (!r || (!r.ko && !r.zh)) { verse.textContent = '이 장절의 본문을 찾지 못했습니다.'; return; }
           function ruby(annot) { return window.QBSPlayer.parseAnnot(annot).map(function (s) { return s[1] ? h('ruby', null, s[0], h('rt', { text: s[1] })) : s[0]; }); }
-          /* 절마다 개역개정 아래에 当代译本을 붙여 함께 보여 준다 */
+          /* 절마다 개역한글 아래에 当代译本을 붙여 함께 보여 준다 */
           var zh = {}, order = [], ko = {};
           function head(l) { return l.split(' ')[0]; }
           if (r.ko) r.ko.text.split('\n').forEach(function (l) { ko[head(l)] = l; order.push(head(l)); });
           if (r.zh) r.zh.annot.split('\n').forEach(function (l) { var n = head(l); zh[n] = l.slice(n.length + 1); if (order.indexOf(n) < 0) order.push(n); });
-          add(verse, [r.ko ? null : h('div', null, h('p', { class: 'meta', text: '개역개정 파일이 연결되지 않아 当代译本만 보입니다.' }), btn('개역개정 파일 선택', function () { koIn.click(); })),
-            h('b', { text: r.ko && r.zh ? '개역개정 · 当代译本' : r.ko ? '개역개정' : '当代译本' }),
+          add(verse, [r.ko ? null : h('p', { class: 'meta', text: '이 장절은 우리말 본문을 찾지 못해 当代译本만 보입니다.' }),
+            h('b', { text: r.ko && r.zh ? '개역한글 · 当代译本' : r.ko ? '개역한글' : '当代译本' }),
             order.map(function (n) { return h('div', { class: 'v' }, ko[n] ? h('p', { text: ko[n] }) : null, zh[n] ? h('p', { class: 'zh', lang: 'zh-Hans' }, ko[n] ? null : n + ' ', ruby(zh[n])) : null); })]);
         }, function () { verse.textContent = '본문을 불러오지 못했습니다.'; });
       }
@@ -552,7 +541,6 @@
         field('핵심 메시지', bind(msg, 'message')),
         field('참여자의 신앙 경험', level),
         field('관심사 (선택)', bind(h('input', { type: 'text', value: o.interest }), 'interest')),
-        field('성경 번역본 (선택)', ver), koIn,
         window.QBSTranslate.picker(h),
         h('h3', { text: '4. 원본 반영 내역' }), traceBox,
         h('div', { class: 'row one' }, h('button', { type: 'button', class: 'primary', disabled: !!st.making, text: '60분 대화 생성', onclick: generate })),

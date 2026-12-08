@@ -1,11 +1,11 @@
-/* 장절 표기에 맞는 성경 본문을 가져온다.
-   - 중국어 당대역본(Biblica OCCB, CC BY-SA 4.0): data/ccb/ 에 함께 배포한다. 병음 포함.
-   - 개역개정(대한성서공회 저작권): 공개 저장소에는 담지 않는다(.gitignore). data/nkrv.json 이 있으면 자동으로 쓰고,
-     없으면 사용자가 가진 파일을 한 번 불러와 이 기기에만 저장한다. */
+/* 장절 표기에 맞는 성경 본문을 가져온다. 두 본문 모두 앱에 담아 배포한다.
+   - 개역한글(1961, 저작재산권 만료): data/krv/ (tools/build-krv.js)
+   - 중국어 당대역본(Biblica OCCB, CC BY-SA 4.0): data/ccb/, 병음 포함 (tools/build-ccb.js)
+   개역개정은 대한성서공회 저작권이 있어 쓰지 않는다. */
 (function () {
   'use strict';
   var ZH_CREDIT = '当代译本 · Biblica® 圣经当代译本开放资源 © Biblica, Inc. · CC BY-SA 4.0 (creativecommons.org/licenses/by-sa/4.0) · eBible.org · 병음 자동 표기';
-  var MAX_VERSES = 80, books = null, cache = {};
+  var MAX_VERSES = 80, books = null, cache = {}, koCache = {};
 
   function getJson(url) { return fetch(url).then(function (r) { if (!r.ok) throw new Error(url); return r.json(); }); }
   function loadBooks() {
@@ -55,31 +55,11 @@
     });
   }
 
-  /* ---------- 개역개정: 이 기기에 저장 ---------- */
-  function db(mode, fn) {
-    return new Promise(function (res, rej) {
-      var o = indexedDB.open('qbs-bible', 1);
-      o.onupgradeneeded = function () { o.result.createObjectStore('bible'); };
-      o.onerror = function () { rej(o.error); };
-      o.onsuccess = function () {
-        var d = o.result, t = d.transaction('bible', mode), q = fn(t.objectStore('bible'));
-        t.oncomplete = function () { d.close(); res(q.result); };
-        t.onerror = function () { d.close(); rej(t.error); };
-      };
-    });
-  }
-  var nk = null;
-  function korean() {
-    if (!nk) nk = db('readonly', function (s) { return s.get('nkrv'); }).catch(function () { return null; }).then(function (d) {
-      return d || getJson('data/nkrv.json').then(function (x) { return x && x.id === 'nkrv' && x.books.length === 66 ? { books: x.books } : null; }).catch(function () { return null; });
-    });
-    return nk;
-  }
-  function importKorean(file) {
-    return file.text().then(function (t) {
-      var d; try { d = JSON.parse(t); } catch (e) { throw new Error('성경 파일(nkrv.json)이 아닙니다.'); }
-      if (!d || d.id !== 'nkrv' || !Array.isArray(d.books) || d.books.length !== 66) throw new Error('개역개정 성경 파일(nkrv.json)이 아닙니다.');
-      return db('readwrite', function (s) { return s.put({ books: d.books }, 'nkrv'); }).then(function () { nk = null; });
+  function korean(r, id) {
+    if (!koCache[id]) koCache[id] = getJson('data/krv/' + id + '.json').catch(function (e) { delete koCache[id]; throw e; });
+    return koCache[id].then(function (d) {
+      var vs = pick(d.t, r);
+      return vs.length ? { text: vs.map(function (x) { return label(x, r) + x.text; }).join('\n') } : null;
     });
   }
 
@@ -88,26 +68,11 @@
     return loadBooks().then(function (list) {
       var r = parse(ref, list); if (!r) return null;
       return Promise.all([
-        korean().then(function (d) { if (!d) return null; var vs = pick(d.books[r.bi], r); return vs.length ? { text: vs.map(function (x) { return label(x, r) + x.text; }).join('\n') } : null; }),
+        korean(r, list[r.bi].id).catch(function () { return null; }),
         chinese(r, list[r.bi].id).catch(function () { return null; })
       ]).then(function (a) { return { ref: ref, ko: a[0], zh: a[1] }; });
     });
   }
 
-  /* 설정 화면의 성경 안내와 개역개정 불러오기 */
-  function box(h, onChange) {
-    var state = h('p', { class: 'meta', text: '개역개정: 확인 중…' }), input = h('input', { type: 'file', accept: '.json,application/json', style: 'display:none', 'aria-hidden': 'true' });
-    var b = h('button', { type: 'button', text: '개역개정 성경 파일 불러오기', onclick: function () { input.click(); } });
-    function show() { korean().then(function (d) { state.textContent = d ? '개역개정: 사용 중 ✓ (장절에 맞는 본문을 자동으로 넣습니다)' : '개역개정: 아직 없음 — 가지고 계신 nkrv.json 파일을 한 번 불러오면 이 기기에만 저장합니다.'; b.textContent = d ? '개역개정 파일 다시 불러오기' : '개역개정 성경 파일 불러오기'; }); }
-    input.addEventListener('change', function () {
-      var f = input.files[0]; input.value = ''; if (!f) return;
-      state.textContent = '개역개정을 저장하는 중…';
-      importKorean(f).then(function () { show(); if (onChange) onChange(); }, function (e) { state.textContent = e.message || String(e); });
-    });
-    show();
-    return h('fieldset', { class: 'trpick' }, h('legend', { text: '성경 본문' }), state, input, h('div', { class: 'row' }, b),
-      h('p', { class: 'meta', text: '중국어 당대역본(병음)은 앱에 들어 있어 자동으로 넣습니다. 성경 본문은 번역 서비스로 보내지 않습니다.' }));
-  }
-
-  window.QBSBible = { hasKorean: function () { return korean().then(function (d) { return !!d; }); }, parse: parse, passage: passage, importKorean: importKorean, box: box };
+  window.QBSBible = { parse: parse, passage: passage };
 })();

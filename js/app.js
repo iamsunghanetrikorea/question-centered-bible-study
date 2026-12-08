@@ -72,7 +72,7 @@
   };
 
   /* ---------- 플레이어 템플릿 ---------- */
-  var assets = null, ASSET_V = '20261208l'; // 새 버전을 올릴 때 index.html의 ?v= 값과 함께 바꾼다(브라우저 캐시 방지)
+  var assets = null, ASSET_V = '20261208n'; // 새 버전을 올릴 때 index.html의 ?v= 값과 함께 바꾼다(브라우저 캐시 방지)
   function playerAssets() {
     if (!assets) assets = Promise.all(['player/player.css', 'player/player.js'].map(function (u) { return fetch(u + '?v=' + ASSET_V).then(function (r) { if (!r.ok) throw new Error(u); return r.text(); }); }))
       .then(function (a) { return { css: a[0], js: a[1] }; })
@@ -579,7 +579,7 @@
       return (L.references || []).slice(0, 3).reduce(function (q, ref) {
         return q.then(function () { return window.QBSBible.passage(ref); }).then(function (r) {
           if (!r || (!r.ko && !r.zh)) { unknown.push(ref); return; }
-          if (r.ko) list.push({ ref: ref, text: r.ko.text, version: '개역개정 (대한성서공회)', pasted: true }); else noKo = true;
+          if (r.ko) list.push({ ref: ref, text: r.ko.text, version: '개역한글 (대한성서공회, 1961)', pasted: true }); else noKo = true;
           if (r.zh) { blocks.push({ i: list.length, annot: r.zh.annot }); list.push({ ref: ref, text: r.zh.text, version: r.zh.version, pasted: true }); }
         }, function () { unknown.push(ref); });
       }, p).then(function () {
@@ -592,7 +592,7 @@
         });
       });
     }, Promise.resolve()).then(function () {
-      if (noKo) notes.push('개역개정 파일이 없어 우리말 본문은 넣지 않았습니다');
+      if (noKo) notes.push('일부 장절은 우리말 본문을 넣지 못했습니다');
       if (unknown.length) notes.push('본문을 찾지 못한 장절: ' + unknown.join(', '));
       return notes;
     });
@@ -614,8 +614,8 @@
       h('label', { class: 'chk' }, sa, '질문과 답변 바로 표시 (질문 아래에 답변 예시를 함께 보여 줍니다)'),
       field('시간', bind(select([[30, '30분'], [60, '60분'], [90, '90분']], m.minutes), 'minutes', true)),
       field('인원', bind(h('input', { type: 'text', value: m.people }), 'people')),
-      field('성경 번역본 (모르면 비워 둠)', bind(h('input', { type: 'text', value: m.version, placeholder: '예: 개역개정' }), 'version')),
-      window.QBSBible.box(h),
+      field('성경 번역본 (모르면 비워 둠)', bind(h('input', { type: 'text', value: m.version, placeholder: '예: 개역한글' }), 'version')),
+      h('div', { class: 'meta', text: '읽을 말씀의 본문(개역한글 · 当代译本)은 자동으로 넣습니다.' }),
       window.QBSTranslate.picker(h),
       ls.length > 1 ? [h('label', { text: '변환 범위 (' + ls.length + '개 과)' }),
         ls.map(function (L, i) { var c = h('input', { type: 'checkbox', checked: !W.skip[i], onchange: function () { W.skip[i] = !c.checked; updExpect(); } }); return h('label', { class: 'chk' }, c, (i + 1) + '. ' + L.title + (L.references.length ? ' — ' + L.references.slice(0, 2).join(', ') : ' — 장절 미확인')); })] : null));
